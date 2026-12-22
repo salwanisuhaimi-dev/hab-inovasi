@@ -28,6 +28,7 @@ Volt::route('/testing', 'pages.testing')->name('testing');
 Volt::route('/faq', 'pages.faq')->name('faq');
 Volt::route('/info', 'pages.info')->name('info');
 Volt::route('/overview/{competition:slug}', 'pages.overview')->name('overview');
+Volt::route('/program-agenda/{program}', 'pages.program-agenda')->name('program.agenda');
 
 /*
 |--------------------------------------------------------------------------

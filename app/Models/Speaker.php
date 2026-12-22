@@ -14,4 +14,9 @@ class Speaker extends Model
         'photo_path',
         'bio',
     ];
+
+    public function agendas()
+    {
+        return $this->hasMany(ProgramAgenda::class);
+    }
 }

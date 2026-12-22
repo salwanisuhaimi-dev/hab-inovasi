@@ -10,6 +10,7 @@ class ProgramAgenda extends Model
     protected $fillable = [
         'program_id',
         'title',
+        'speaker_id',
         'description',
         'start_time',
         'end_time',
@@ -19,5 +20,10 @@ class ProgramAgenda extends Model
     public function program(): BelongsTo
     {
         return $this->belongsTo(Program::class);
+    }
+
+    public function speaker(): BelongsTo
+    {
+        return $this->belongsTo(Speaker::class);
     }
 }

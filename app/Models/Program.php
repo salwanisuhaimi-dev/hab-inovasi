@@ -116,4 +116,9 @@ class Program extends Model
         return Submission::with('projectDetail')->whereIn('id', $ids)->get();
     }
 
+    public function agendas()
+    {
+        return $this->hasMany(ProgramAgenda::class)->orderBy('order');
+    }
+
 }
