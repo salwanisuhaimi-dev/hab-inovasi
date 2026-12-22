@@ -32,7 +32,6 @@ $removeImageSlot = function ($index) {
 };
 
 with([
-
     'sessions' => fn() => CoffeeBreakSession::where('created_by', auth()->id())
         ->with(['user.department'])
         ->latest('date_created')
@@ -40,9 +39,9 @@ with([
     'departments' => fn() => \App\Models\Department::orderBy('name')->get(),
 ]);
 
-
 $openCreateModal = function() {
     $this->reset();
+    $this->resetValidation();
     $this->date_created = date('Y-m-d');
     $this->created_by = auth()->user()->id;
     $this->department_id = auth()->user()->department_id;
@@ -55,6 +54,7 @@ $openCreateModal = function() {
 };
 
 $edit = function (CoffeeBreakSession $session) {
+    $this->resetValidation();
     $this->editing = $session->id;
     $this->location = $session->location;
     $this->date_created = $session->date_created;
@@ -73,17 +73,33 @@ $edit = function (CoffeeBreakSession $session) {
 };
 
 $save = function () {
-    $this->validate([
-        'location' => 'required|string|max:255',
-        'date_created' => 'required|date',
-        'start_time' => 'required',
-        'end_time' => 'required',
-        'created_by' => 'required',
-        'department_id' => 'required|exists:departments,id',
-    ]);
+    $this->resetValidation('image_slots');
+
+    $this->validate(
+        [
+            'location' => 'required|string|max:255',
+            'date_created' => 'required|date',
+            'start_time' => 'required',
+            'end_time' => 'required|after:start_time',
+            'created_by' => 'required',
+            'department_id' => 'required|exists:departments,id',
+        ],
+        [
+            'department_id.required' => 'Sila pilih bahagian.',
+            'department_id.exists' => 'Bahagian yang dipilih tidak sah.',
+            'location.required' => 'Sila masukkan lokasi sesi.',
+            'location.max' => 'Lokasi tidak boleh melebihi 255 aksara.',
+            'date_created.required' => 'Sila pilih tarikh sesi.',
+            'date_created.date' => 'Format tarikh sesi tidak sah.',
+            'start_time.required' => 'Sila masukkan masa mula.',
+            'end_time.required' => 'Sila masukkan masa tamat.',
+            'end_time.after' => 'Masa tamat mestilah selepas masa mula.',
+            'created_by.required' => 'Maklumat pencipta sesi diperlukan.',
+        ]
+    );
 
     if (empty($this->image_slot_0) || empty($this->image_slot_1) || empty($this->image_slot_2)) {
-        $this->addError('image_slots', "Sila pastikan ketiga-tiga slot gambar diisi.");
+        $this->addError('image_slots', 'Sila pastikan ketiga-tiga slot gambar sesi dimuat naik.');
         return;
     }
 
@@ -130,6 +146,7 @@ $save = function () {
     }
 
     $this->reset(['showModal', 'editing', 'location', 'image_slot_0', 'image_slot_1', 'image_slot_2']);
+    $this->resetValidation();
     $this->showModal = false;
 };
 
@@ -142,9 +159,7 @@ mount(function () {
     $user = auth()->user();
 
     if (empty($user->department_id) || empty($user->telephone_num) || empty($user->position)) {
-
         session()->flash('warning', 'Sila lengkapkan maklumat perkhidmatan anda terlebih dahulu.');
-
         return redirect()->route('profile.edit');
     }
 });
@@ -259,7 +274,7 @@ mount(function () {
             <div class="fixed inset-0 bg-slate-900/60 backdrop-blur-md" wire:click="$set('showModal', false)"></div>
 
             <div class="relative bg-white rounded-[3rem] shadow-2xl max-w-3xl w-full p-12 overflow-hidden transform transition-all">
-                <div class="flex items-center gap-5 mb-10">
+                <div class="flex items-center gap-5 mb-6">
                     <div class="w-14 h-14 bg-amber-100 rounded-2xl flex items-center justify-center text-amber-600 shadow-inner">
                         <svg class="w-7 h-7" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></path></svg>
                     </div>
@@ -271,14 +286,31 @@ mount(function () {
                     </div>
                 </div>
 
+                {{-- Error Summary Alert Box --}}
+                @if ($errors->any())
+                    <div class="mb-6 p-4 bg-red-50 border border-red-200 rounded-2xl flex items-start gap-3">
+                        <svg class="w-5 h-5 text-red-500 shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z" />
+                        </svg>
+                        <div>
+                            <h4 class="text-xs font-black text-red-700 uppercase tracking-wider mb-1">Sila semak maklumat yang diperlukan:</h4>
+                            <ul class="list-disc list-inside text-xs font-medium text-red-600 space-y-0.5">
+                                @foreach ($errors->all() as $error)
+                                    <li>{{ $error }}</li>
+                                @endforeach
+                            </ul>
+                        </div>
+                    </div>
+                @endif
+
                 <form wire:submit.prevent="save" class="space-y-8">
-                    <div class="grid grid-cols-1 md:grid-cols-2 gap-8 max-h-[400px] overflow-y-auto custom-scrollbar">
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-8 max-h-[400px] overflow-y-auto custom-scrollbar pr-1">
                        <div class="md:col-span-2">
                             <label class="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-3 block">
-                                Bahagian
+                                Bahagian <span class="text-red-500">*</span>
                             </label>
 
-                            <select wire:model="department_id" class="w-full bg-slate-50 border-none rounded-2xl p-4 font-bold text-sm focus:ring-2 focus:ring-amber-500 transition-all appearance-none">
+                            <select wire:model="department_id" class="w-full bg-slate-50 rounded-2xl p-4 font-bold text-sm focus:ring-2 transition-all appearance-none @error('department_id') border-2 border-red-400 focus:ring-red-400 @else border-none focus:ring-amber-500 @enderror">
                                 <optgroup label="Bahagian Anda">
                                     <option value="{{ auth()->user()->department_id }}">
                                         {{ auth()->user()->department->name }}
@@ -294,44 +326,57 @@ mount(function () {
                                 </optgroup>
                             </select>
                             <p class="text-[9px] text-slate-400 mt-2 ml-2 italic font-medium uppercase tracking-tight">
-                                  * Sesi akan didaftarkan di bawah bahagian yang dipilih.
+                                Sesi akan didaftarkan di bawah bahagian yang dipilih.
                             </p>
 
                             @error('department_id')
-                                  <span class="text-red-500 text-[10px] font-bold mt-2 block">{{ $message }}</span>
+                                  <span class="text-red-500 text-[11px] font-bold mt-1.5 block">{{ $message }}</span>
                             @enderror
                        </div>
 
                        <div class="md:col-span-2">
-                            <label class="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-3 block">Lokasi Sesi</label>
-                            <input type="text" wire:model="location" placeholder="cth: Bilik Gerakan / Pantri Level 3" class="w-full bg-slate-50 border-none rounded-2xl p-4 font-bold text-sm focus:ring-2 focus:ring-amber-500 transition-all">
-                            @error('location') <span class="text-red-500 text-[10px] font-bold mt-2 block">{{ $message }}</span> @enderror
+                            <label class="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-3 block">
+                                Lokasi Sesi <span class="text-red-500">*</span>
+                            </label>
+                            <input type="text" wire:model="location" placeholder="cth: Bilik Gerakan / Pantri Level 3" class="w-full bg-slate-50 rounded-2xl p-4 font-bold text-sm focus:ring-2 transition-all @error('location') border-2 border-red-400 focus:ring-red-400 @else border-none focus:ring-amber-500 @enderror">
+                            @error('location') <span class="text-red-500 text-[11px] font-bold mt-1.5 block">{{ $message }}</span> @enderror
                        </div>
 
                        <div>
-                           <label class="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-3 block">Tarikh Sesi</label>
-                           <input type="date" wire:model="date_created" class="w-full bg-slate-50 border-none rounded-2xl p-4 font-bold text-sm focus:ring-2 focus:ring-amber-500 transition-all">
+                           <label class="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-3 block">
+                               Tarikh Sesi <span class="text-red-500">*</span>
+                           </label>
+                           <input type="date" wire:model="date_created" class="w-full bg-slate-50 rounded-2xl p-4 font-bold text-sm focus:ring-2 transition-all @error('date_created') border-2 border-red-400 focus:ring-red-400 @else border-none focus:ring-amber-500 @enderror">
+                           @error('date_created') <span class="text-red-500 text-[11px] font-bold mt-1.5 block">{{ $message }}</span> @enderror
                        </div>
                        <div>
-                           <label class="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-3 block">Masa Mula</label>
-                           <input type="time" wire:model="start_time" class="w-full bg-slate-50 border-none rounded-2xl p-4 font-bold text-sm focus:ring-2 focus:ring-amber-500 transition-all">
+                           <label class="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-3 block">
+                               Masa Mula <span class="text-red-500">*</span>
+                           </label>
+                           <input type="time" wire:model="start_time" class="w-full bg-slate-50 rounded-2xl p-4 font-bold text-sm focus:ring-2 transition-all @error('start_time') border-2 border-red-400 focus:ring-red-400 @else border-none focus:ring-amber-500 @enderror">
+                           @error('start_time') <span class="text-red-500 text-[11px] font-bold mt-1.5 block">{{ $message }}</span> @enderror
                        </div>
 
                        <div>
-                           <label class="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-3 block">Masa Tamat</label>
-                           <input type="time" wire:model="end_time" class="w-full bg-slate-50 border-none rounded-2xl p-4 font-bold text-sm focus:ring-2 focus:ring-amber-500 transition-all">
+                           <label class="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-3 block">
+                               Masa Tamat <span class="text-red-500">*</span>
+                           </label>
+                           <input type="time" wire:model="end_time" class="w-full bg-slate-50 rounded-2xl p-4 font-bold text-sm focus:ring-2 transition-all @error('end_time') border-2 border-red-400 focus:ring-red-400 @else border-none focus:ring-amber-500 @enderror">
+                           @error('end_time') <span class="text-red-500 text-[11px] font-bold mt-1.5 block">{{ $message }}</span> @enderror
                        </div>
 
                        <div class="md:col-span-2">
-                           <label class="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-3 block">Gambar Sesi</label>
+                           <label class="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-3 block">
+                               Gambar Sesi <span class="text-red-500">*</span>
+                           </label>
 
                            @error('image_slots')
-                               <span class="text-red-500 text-[10px] font-bold mb-3 block">{{ $message }}</span>
+                               <span class="text-red-500 text-[11px] font-bold mb-3 block">{{ $message }}</span>
                            @enderror
 
                            <div class="grid grid-cols-3 gap-4 mb-4">
                                 {{-- SLOT 1 --}}
-                                <div class="relative group h-28 w-full border-2 border-dashed border-slate-200 rounded-2xl overflow-hidden bg-slate-50 flex items-center justify-center" wire:key="slot-0-panel">
+                                <div class="relative group h-28 w-full border-2 border-dashed rounded-2xl overflow-hidden bg-slate-50 flex items-center justify-center @error('image_slots') border-red-300 @else border-slate-200 @enderror" wire:key="slot-0-panel">
                                     @if(!empty($image_slot_0))
                                         @if(is_string($image_slot_0))
                                             <img src="{{ asset('storage/' . $image_slot_0) }}" class="h-full w-full object-cover">
@@ -365,7 +410,7 @@ mount(function () {
                                 </div>
 
                                 {{-- SLOT 2 --}}
-                                <div class="relative group h-28 w-full border-2 border-dashed border-slate-200 rounded-2xl overflow-hidden bg-slate-50 flex items-center justify-center" wire:key="slot-1-panel">
+                                <div class="relative group h-28 w-full border-2 border-dashed rounded-2xl overflow-hidden bg-slate-50 flex items-center justify-center @error('image_slots') border-red-300 @else border-slate-200 @enderror" wire:key="slot-1-panel">
                                     @if(!empty($image_slot_1))
                                         @if(is_string($image_slot_1))
                                             <img src="{{ asset('storage/' . $image_slot_1) }}" class="h-full w-full object-cover">
@@ -399,7 +444,7 @@ mount(function () {
                                 </div>
 
                                 {{-- SLOT 3 --}}
-                                <div class="relative group h-28 w-full border-2 border-dashed border-slate-200 rounded-2xl overflow-hidden bg-slate-50 flex items-center justify-center" wire:key="slot-2-panel">
+                                <div class="relative group h-28 w-full border-2 border-dashed rounded-2xl overflow-hidden bg-slate-50 flex items-center justify-center @error('image_slots') border-red-300 @else border-slate-200 @enderror" wire:key="slot-2-panel">
                                     @if(!empty($image_slot_2))
                                         @if(is_string($image_slot_2))
                                             <img src="{{ asset('storage/' . $image_slot_2) }}" class="h-full w-full object-cover">
@@ -433,8 +478,6 @@ mount(function () {
                                 </div>
                            </div>
                        </div>
-
-
                     </div>
 
                     <div class="pt-6 border-t border-slate-50 flex gap-4">

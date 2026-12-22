@@ -10,13 +10,14 @@ usesPagination();
 layout('layouts.landing');
 
 state([
-  'openIndex' => null,
-  'selectedDepartment' => '',
-  'fromDate' => '',
-  'toDate' => '',
-  'page_name' => '',
-  'body' => '',
-  'rating' => 5,
+    'openIndex' => null,
+    'selectedDepartment' => '',
+    'selectedSessionId' => null,
+    'fromDate' => '',
+    'toDate' => '',
+    'page_name' => '',
+    'body' => '',
+    'rating' => 5,
 ]);
 
 with([
@@ -27,8 +28,14 @@ $toggle = function ($index) {
     $this->openIndex = $this->openIndex === $index ? null : $index;
 };
 
+$selectSession = function ($sessionId) {
+    $this->selectedSessionId = ($this->selectedSessionId === $sessionId) ? null : $sessionId;
+    $this->resetPage();
+};
+
 $sessions = computed(function () {
     return CoffeeBreakSession::query()
+        ->with('department')
         ->latest('date_created')
         ->get();
 });
@@ -36,14 +43,15 @@ $sessions = computed(function () {
 $archiveSessions = computed(function () {
     return CoffeeBreakSession::query()
         ->with('department')
-        // Tukar ke image_paths
+        ->when($this->selectedSessionId, function ($query) {
+            $query->where('id', $this->selectedSessionId);
+        })
         ->whereNotNull('image_paths')
         ->where('image_paths', '!=', '')
         ->where('image_paths', '!=', '[]')
         ->latest('date_created')
         ->get()
         ->filter(function ($session) {
-            // Tukar ke image_paths
             $images = $session->image_paths;
             if (is_string($images)) {
                 $images = json_decode($images, true);
@@ -55,24 +63,38 @@ $archiveSessions = computed(function () {
 $ideas = computed(function () {
     return CoffeeBreakIdea::query()
         ->with(['session.department'])
-        ->when(!empty($this->selectedDepartment), function ($query) {
+        ->when($this->selectedSessionId, function ($query) {
+            $query->where('coffee_break_session_id', $this->selectedSessionId);
+        })
+        ->when(!$this->selectedSessionId && !empty($this->selectedDepartment), function ($query) {
             $query->whereHas('session', function ($q) {
                 $q->where('department_id', $this->selectedDepartment);
             });
         })
-        ->when(!empty($this->fromDate), function ($query) {
+        ->when(!$this->selectedSessionId && !empty($this->fromDate), function ($query) {
             $query->whereDate('created_at', '>=', $this->fromDate);
         })
-        ->when(!empty($this->toDate), function ($query) {
+        ->when(!$this->selectedSessionId && !empty($this->toDate), function ($query) {
             $query->whereDate('created_at', '<=', $this->toDate);
         })
         ->latest()
-        ->paginate(5); // Ubah dari limit(5) ke paginate(5)
+        ->paginate(5);
 });
 
-$updatedSelectedDepartment = fn () => $this->resetPage();
-$updatedFromDate = fn () => $this->resetPage();
-$updatedToDate = fn () => $this->resetPage();
+$updatedSelectedDepartment = function () {
+    $this->selectedSessionId = null;
+    $this->resetPage();
+};
+
+$updatedFromDate = function () {
+    $this->selectedSessionId = null;
+    $this->resetPage();
+};
+
+$updatedToDate = function () {
+    $this->selectedSessionId = null;
+    $this->resetPage();
+};
 
 $reviews = computed(function () {
     return Review::query()
@@ -85,8 +107,8 @@ $reviews = computed(function () {
 
 $save = function () {
     $this->validate([
-      'body' => 'required|string|max:1000',
-      'rating' => 'required|integer|min:1|max:5',
+        'body' => 'required|string|max:1000',
+        'rating' => 'required|integer|min:1|max:5',
     ]);
 
     Review::create([
@@ -237,23 +259,39 @@ $loadMoreSessions = function () {
                   <section class="bg-[#efebe9] rounded-[32px] p-8 border border-stone-200"
                       x-data="{ expanded: false, defaultLimit: 5 }">
 
-                      <h3 class="text-lg font-bold mb-6 flex items-center gap-2">Sesi Coff-B</h3>
+                      <div class="flex items-center justify-between mb-6">
+                          <h3 class="text-lg font-bold flex items-center gap-2">Sesi Coff-B</h3>
+
+                          @if($selectedSessionId)
+                              <button wire:click="selectSession({{ $selectedSessionId }})" type="button"
+                                  class="text-[10px] font-bold uppercase tracking-wider text-orange-600 hover:text-orange-800 bg-orange-100/70 px-3 py-1 rounded-full transition-colors cursor-pointer">
+                                  Tunjuk Semua ✕
+                              </button>
+                          @endif
+                      </div>
 
                       <div class="space-y-4">
                           @forelse($this->sessions as $index => $session)
-                              <div wire:key="session-row-{{ $session->id }}"
+                              @php
+                                  $isActive = $selectedSessionId === $session->id;
+                              @endphp
+                              <button type="button"
+                                   wire:key="session-row-{{ $session->id }}"
+                                   wire:click="selectSession({{ $session->id }})"
                                    x-show="expanded || {{ $index }} < defaultLimit"
                                    x-transition:enter="transition ease-out duration-200"
                                    x-transition:enter-start="opacity-0 transform -translate-y-2"
                                    x-transition:enter-end="opacity-100 transform translate-y-0"
-                                   class="group flex items-center justify-between p-3 hover:bg-white rounded-2xl transition-all cursor-default">
+                                   class="w-full text-left group flex items-center justify-between p-3 rounded-2xl transition-all cursor-pointer border
+                                   {{ $isActive ? 'bg-white border-orange-400 ring-2 ring-orange-200 shadow-sm' : 'border-transparent hover:bg-white' }}">
 
                                   <div class="flex items-center gap-4">
-                                      <div class="bg-white group-hover:bg-orange-600 group-hover:text-white w-12 h-12 rounded-xl flex flex-col items-center justify-center shadow-sm transition-colors shrink-0">
+                                      <div class="w-12 h-12 rounded-xl flex flex-col items-center justify-center shadow-sm transition-colors shrink-0
+                                          {{ $isActive ? 'bg-orange-600 text-white' : 'bg-white group-hover:bg-orange-600 group-hover:text-white' }}">
                                           <span class="text-[10px] font-bold">
                                               {{ \Carbon\Carbon::parse($session->date_created)->format('M') }}
                                           </span>
-                                          <span class="text-lg font-black leading-none text-orange-600 group-hover:text-white">
+                                          <span class="text-lg font-black leading-none {{ $isActive ? 'text-white' : 'text-orange-600 group-hover:text-white' }}">
                                               {{ \Carbon\Carbon::parse($session->date_created)->format('d') }}
                                           </span>
                                       </div>
@@ -265,7 +303,7 @@ $loadMoreSessions = function () {
                                           </p>
                                       </div>
                                   </div>
-                              </div>
+                              </button>
                           @empty
                               <div class="py-12 flex flex-col items-center justify-center border-2 border-dashed border-stone-300 rounded-[24px] opacity-60">
                                   <svg class="w-10 h-10 text-stone-400 mb-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -302,8 +340,8 @@ $loadMoreSessions = function () {
                             <p class="text-stone-500 text-sm italic font-serif">Apa yang menarik baru-baru ni...</p>
                         </div>
                         <div class="flex gap-2">
-                            <div class="h-10 w-10 rounded-full bg-white border border-stone-200 flex items-center justify-center text-stone-400 cursor-pointer hover:bg-stone-50 shadow-sm">&lt;</div>
-                            <div class="h-10 w-10 rounded-full bg-white border border-stone-200 flex items-center justify-center text-stone-400 cursor-pointer hover:bg-stone-50 shadow-sm">&gt;</div>
+                            <div class="h-10 w-10 rounded-full bg-white border border-stone-200 flex items-center justify-center text-stone-400 cursor-pointer hover:bg-stone-50 shadow-sm"><</div>
+                            <div class="h-10 w-10 rounded-full bg-white border border-stone-200 flex items-center justify-center text-stone-400 cursor-pointer hover:bg-stone-50 shadow-sm">></div>
                         </div>
                     </div>
 
@@ -350,7 +388,7 @@ $loadMoreSessions = function () {
                         </div>
                     </div>
 
-                    <div class="grid sm:grid-cols-2 gap-6" wire:key="ideas-section-{{ $selectedDepartment }}-{{ $fromDate }}-{{ $toDate }}">
+                    <div class="grid sm:grid-cols-2 gap-6" wire:key="ideas-section-{{ $selectedSessionId }}-{{ $selectedDepartment }}-{{ $fromDate }}-{{ $toDate }}">
                         @forelse($this->ideas as $idea)
                             <div x-data="{ open: false }" wire:key="idea-card-{{ $idea->id }}" class="bg-white p-6 rounded-2xl shadow-sm hover:shadow-md transition-all border border-stone-200 flex flex-col justify-between group">
                                 <div class="flex items-center justify-between mb-4">
@@ -411,176 +449,209 @@ $loadMoreSessions = function () {
 
                 </div>
             </div>
+
+            {{-- Sorotan Sesi (Aligned inside max-w-7xl container) --}}
+            <section class="mt-16"
+                x-data="{
+                    modalOpen: false,
+                    activeImages: [],
+                    currentImageIndex: 0,
+                    activeTitle: '',
+                    openGallery(images, title = 'Sorotan Gambar Sesi') {
+                        if (images && images.length > 0) {
+                            this.activeImages = images;
+                            this.activeTitle = title;
+                            this.currentImageIndex = 0;
+                            this.modalOpen = true;
+                        }
+                    },
+                    prevImage() {
+                        if (this.activeImages.length > 1) {
+                            this.currentImageIndex = (this.currentImageIndex === 0)
+                                ? this.activeImages.length - 1
+                                : this.currentImageIndex - 1;
+                        }
+                    },
+                    nextImage() {
+                        if (this.activeImages.length > 1) {
+                            this.currentImageIndex = (this.currentImageIndex === this.activeImages.length - 1)
+                                ? 0
+                                : this.currentImageIndex + 1;
+                        }
+                    },
+                    scrollLeft() {
+                        $refs.slider.scrollBy({ left: -260, behavior: 'smooth' });
+                    },
+                    scrollRight() {
+                        $refs.slider.scrollBy({ left: 260, behavior: 'smooth' });
+                    }
+                }"
+                @keydown.escape.window="modalOpen = false"
+                @keydown.arrow-left.window="if (modalOpen) prevImage()"
+                @keydown.arrow-right.window="if (modalOpen) nextImage()">
+
+                <div class="flex items-center justify-between mb-6">
+                    <div>
+                        <h4 class="text-3xl font-black text-stone-800 italic">Sorotan Sesi</h4>
+                        <p class="text-stone-500 text-sm italic font-serif">Momen-momen dikongsi...</p>
+                    </div>
+
+                    @if(count($this->archiveSessions) > 4)
+                        <div class="flex items-center gap-1.5">
+                            <button @click="scrollLeft()" type="button" class="w-8 h-8 border border-stone-200 bg-white rounded-full flex items-center justify-center hover:bg-stone-50 transition-all cursor-pointer shadow-sm">
+                                <svg class="w-3.5 h-3.5 text-stone-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M15 19l-7-7 7-7" />
+                                </svg>
+                            </button>
+                            <button @click="scrollRight()" type="button" class="w-8 h-8 border border-stone-200 bg-white rounded-full flex items-center justify-center hover:bg-stone-50 transition-all cursor-pointer shadow-sm">
+                                <svg class="w-3.5 h-3.5 text-stone-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M9 5l7 7-7 7" />
+                                </svg>
+                            </button>
+                        </div>
+                    @endif
+                </div>
+
+                <div x-ref="slider" class="flex gap-6 overflow-x-auto snap-x snap-mandatory scrollbar-none pb-4">
+                    @forelse($this->archiveSessions as $session)
+                        @php
+                            $sessionImages = $session->image_paths;
+                            if (is_string($sessionImages)) {
+                                $sessionImages = json_decode($sessionImages, true);
+                            }
+                            $sessionImages = is_array($sessionImages) ? array_values($sessionImages) : [];
+
+                            $deptCode = $session->department->code ?? 'N/A';
+                            $deptName = $session->department->name ?? 'N/A';
+
+                            $day = \Carbon\Carbon::parse($session->date_created)->format('d');
+                            $month = \Carbon\Carbon::parse($session->date_created)->format('M');
+                            $formattedDate = \Carbon\Carbon::parse($session->date_created)->format('d M Y');
+
+                            $coverImage = count($sessionImages) > 0 ? $sessionImages[0] : null;
+                        @endphp
+
+                        <div wire:key="archive-card-{{ $session->id }}" class="w-[220px] sm:w-[245px] shrink-0 snap-start flex flex-col group">
+
+                            {{-- Clickable photo to open slideshow --}}
+                            <button type="button"
+                                 @click="openGallery(@js($sessionImages), @js($deptName . ' (' . $formattedDate . ')'))"
+                                 class="relative w-full aspect-[4/3] bg-stone-100 rounded-[22px] overflow-hidden shadow-sm group-hover:shadow-md transition-shadow cursor-pointer text-left block">
+                                @if($coverImage)
+                                    <img src="/storage/{{ $coverImage }}" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" alt="Cover Sesi">
+                                    <div class="absolute inset-0 bg-black/0 group-hover:bg-black/25 transition-colors flex items-center justify-center">
+                                        
+                                    </div>
+                                @else
+                                    <div class="w-full h-full flex items-center justify-center text-stone-300 text-xs">🖼️</div>
+                                @endif
+
+                                <div class="absolute top-3 left-3 bg-white rounded-lg shadow px-2 py-1 flex flex-col items-center min-w-[38px]">
+                                    <span class="text-sm font-black text-stone-800 leading-none">{{ $day }}</span>
+                                    <span class="text-[8px] font-bold text-stone-400 uppercase mt-0.5 tracking-wider">{{ $month }}</span>
+                                </div>
+                            </button>
+
+                            <div class="pt-3 px-1 flex flex-col flex-grow">
+                                <div class="flex items-center gap-1.5 mb-1">
+                                    <span class="text-[9px] font-black uppercase tracking-wider text-orange-600">
+                                        {{ $deptCode }}
+                                    </span>
+                                    <span class="text-[9px] font-bold text-stone-400 truncate max-w-[120px]">
+                                        - {{ $session->location }}
+                                    </span>
+                                </div>
+
+                                <h4 class="text-sm font-extrabold text-stone-900 line-clamp-1 group-hover:text-blue-600 transition-colors leading-tight">
+                                    {{ $deptName }}
+                                </h4>
+
+                                <p class="text-[10px] text-stone-400 font-medium mt-0.5 line-clamp-2 leading-relaxed">
+                                    Sesi perkongsian idea santai bertempat di {{ $session->location }} pada {{ $formattedDate }}.
+                                </p>
+                            </div>
+                        </div>
+                    @empty
+                        <div class="w-full py-12 flex flex-col items-center justify-center bg-stone-50 border-2 border-dashed border-stone-200 rounded-[24px] opacity-70">
+                            <span class="text-xl mb-1">💤</span>
+                            <p class="text-[9px] font-black uppercase tracking-[0.2em] text-stone-400 italic">Tiada Rekod Gambar Sesi Ditemui</p>
+                        </div>
+                    @endforelse
+                </div>
+                {{-- Big Slideshow / Lightbox Modal --}}
+                <div x-show="modalOpen"
+                     class="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 bg-stone-950/90 backdrop-blur-sm"
+                     x-transition:enter="transition ease-out duration-200"
+                     x-transition:enter-start="opacity-0"
+                     x-transition:enter-end="opacity-100"
+                     x-transition:leave="transition ease-in duration-150"
+                     x-transition:leave-start="opacity-100"
+                     x-transition:leave-end="opacity-0"
+                     x-cloak>
+
+                    <div class="relative w-full max-w-5xl bg-stone-900 rounded-[28px] p-4 sm:p-6 shadow-2xl overflow-hidden flex flex-col items-center border border-white/10"
+                         @click.away="modalOpen = false">
+
+                        {{-- Header --}}
+                        <div class="w-full flex items-center justify-between mb-3 px-1">
+                            <div>
+                                <h4 class="text-sm sm:text-base font-black text-white tracking-wide" x-text="activeTitle"></h4>
+                                <p class="text-[11px] text-stone-400" x-show="activeImages.length > 0">
+                                    Gambar <span x-text="currentImageIndex + 1"></span> daripada <span x-text="activeImages.length"></span>
+                                </p>
+                            </div>
+
+                            <button @click="modalOpen = false" type="button" class="text-stone-400 hover:text-white p-2 rounded-full hover:bg-white/10 transition-colors cursor-pointer">
+                                <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
+                                </svg>
+                            </button>
+                        </div>
+
+                        {{-- Main Large Image --}}
+                        <div class="relative w-full h-[55vh] sm:h-[68vh] bg-black rounded-2xl flex items-center justify-center overflow-hidden">
+                            <template x-if="activeImages.length > 0">
+                                <img :src="'/storage/' + activeImages[currentImageIndex]"
+                                     class="max-w-full max-h-full object-contain transition-all duration-300 select-none"
+                                     alt="Gambar Sesi">
+                            </template>
+
+                            <button x-show="activeImages.length > 1"
+                                    @click="prevImage()"
+                                    type="button"
+                                    class="absolute left-3 bg-white/90 hover:bg-white text-stone-900 p-3 rounded-full shadow-lg hover:scale-105 transition-all cursor-pointer">
+                                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M15 19l-7-7 7-7" />
+                                </svg>
+                            </button>
+
+                            <button x-show="activeImages.length > 1"
+                                    @click="nextImage()"
+                                    type="button"
+                                    class="absolute right-3 bg-white/90 hover:bg-white text-stone-900 p-3 rounded-full shadow-lg hover:scale-105 transition-all cursor-pointer">
+                                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M9 5l7 7-7 7" />
+                                </svg>
+                            </button>
+                        </div>
+
+                        {{-- Thumbnail Strip --}}
+                        <div x-show="activeImages.length > 1" class="w-full flex gap-2 mt-4 overflow-x-auto pb-1 justify-center">
+                            <template x-for="(img, idx) in activeImages" :key="idx">
+                                <button type="button"
+                                        @click="currentImageIndex = idx"
+                                        :class="currentImageIndex === idx ? 'ring-2 ring-orange-500 opacity-100 scale-105' : 'opacity-50 hover:opacity-80'"
+                                        class="w-16 h-12 shrink-0 rounded-lg overflow-hidden transition-all cursor-pointer bg-black">
+                                    <img :src="'/storage/' + img" class="w-full h-full object-cover" alt="Thumbnail">
+                                </button>
+                            </template>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
         </div>
     </div>
-
-    <div class="gap-10 ">
-      <section class="m-12"
-          x-data="{
-              modalOpen: false,
-              activeImages: [],
-              currentImageIndex: 0,
-              openGallery(images) {
-                  if (images && images.length > 0) {
-                      this.activeImages = images;
-                      this.currentImageIndex = 0;
-                      this.modalOpen = true;
-                  }
-              },
-              scrollLeft() {
-                  $refs.slider.scrollBy({ left: -260, behavior: 'smooth' });
-              },
-              scrollRight() {
-                  $refs.slider.scrollBy({ left: 260, behavior: 'smooth' });
-              }
-          }">
-
-          <div class="flex items-center justify-between mb-4">
-              <div>
-                  <h4 class="text-3xl font-black text-stone-800 italic">Sorotan Sesi</h4>
-                  <p class="text-stone-500 text-sm italic font-serif">Momen-momen dikongsi...</p>
-              </div>
-
-              @if(count($this->archiveSessions) > 4)
-                  <div class="flex items-center gap-1.5">
-                      <button @click="scrollLeft()" type="button" class="w-8 h-8 border border-stone-200 bg-white rounded-full flex items-center justify-center hover:bg-stone-50 transition-all cursor-pointer shadow-sm">
-                          <svg class="w-3.5 h-3.5 text-stone-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M15 19l-7-7 7-7" />
-                          </svg>
-                      </button>
-                      <button @click="scrollRight()" type="button" class="w-8 h-8 border border-stone-200 bg-white rounded-full flex items-center justify-center hover:bg-stone-50 transition-all cursor-pointer shadow-sm">
-                          <svg class="w-3.5 h-3.5 text-stone-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M9 5l7 7-7 7" />
-                          </svg>
-                      </button>
-                  </div>
-              @endif
-          </div>
-
-          <div x-ref="slider" class="flex gap-4 overflow-x-auto snap-x snap-mandatory scrollbar-none pb-4 -mx-1 px-1">
-              @forelse($this->archiveSessions as $session)
-                  @php
-                      $sessionImages = $session->image_paths;
-                      if (is_string($sessionImages)) {
-                          $sessionImages = json_decode($sessionImages, true);
-                      }
-                      $sessionImages = is_array($sessionImages) ? array_values($sessionImages) : [];
-
-                      $imagesJson = htmlspecialchars(json_encode($sessionImages), ENT_QUOTES, 'UTF-8');
-                      $deptCode = $session->department->code ?? 'N/A';
-                      $deptName = $session->department->name ?? 'N/A';
-
-                      $day = \Carbon\Carbon::parse($session->date_created)->format('d');
-                      $month = \Carbon\Carbon::parse($session->date_created)->format('M');
-                      $formattedDate = \Carbon\Carbon::parse($session->date_created)->format('d M Y');
-
-                      $coverImage = count($sessionImages) > 0 ? $sessionImages[0] : null;
-                  @endphp
-
-                  <div class="w-[220px] sm:w-[245px] shrink-0 snap-start flex flex-col group">
-
-                      <div class="relative aspect-[4/3] bg-stone-100 rounded-[22px] overflow-hidden shadow-sm group-hover:shadow-md transition-shadow">
-                          @if($coverImage)
-                              <img src="/storage/{{ $coverImage }}" class="w-full h-full object-cover group-hover:scale-103 transition-transform duration-300" alt="Cover Sesi">
-                          @else
-                              <div class="w-full h-full flex items-center justify-center text-stone-300 text-xs">🖼️</div>
-                          @endif
-
-                          <div class="absolute top-3 left-3 bg-white rounded-lg shadow px-2 py-1 flex flex-col items-center min-w-[38px]">
-                              <span class="text-sm font-black text-stone-800 leading-none">{{ $day }}</span>
-                              <span class="text-[8px] font-bold text-stone-400 uppercase mt-0.5 tracking-wider">{{ $month }}</span>
-                          </div>
-                      </div>
-
-                      <div class="pt-3 px-1 flex flex-col flex-grow">
-                          <div class="flex items-center gap-1.5 mb-1">
-                              <span class="text-[9px] font-black uppercase tracking-wider text-orange-600">
-                                  Pertandingan {{ $deptCode }}
-                              </span>
-                              <span class="text-[9px] font-bold text-stone-400 truncate max-w-[120px]">
-                                  • {{ $session->location }}
-                              </span>
-                          </div>
-
-                          <h4 class="text-sm font-extrabold text-stone-900 line-clamp-1 group-hover:text-blue-600 transition-colors leading-tight">
-                              {{ $deptName }}
-                          </h4>
-
-                          <p class="text-[10px] text-stone-400 font-medium mt-0.5 mb-3 line-clamp-2 leading-relaxed">
-                              Sesi perkongsian idea santai bertempat di {{ $session->location }} pada {{ $formattedDate }}.
-                          </p>
-
-                          <!--<div class="mt-auto">
-                              <button type="button"
-                                  @click="openGallery(JSON.parse($el.getAttribute('data-images')))"
-                                  data-images="{{ $imagesJson }}"
-                                  class="w-full bg-stone-600 hover:bg-purple-700 text-white text-[11px] font-bold py-2.5 px-3 rounded-lg transition-all shadow-sm shadow-purple-100 text-center cursor-pointer flex items-center justify-center gap-1">
-                                  <span>Lihat Gambar</span>
-                              </button>
-                          </div>-->
-                      </div>
-                  </div>
-              @empty
-                  <div class="w-full py-12 flex flex-col items-center justify-center bg-stone-50 border-2 border-dashed border-stone-200 rounded-[24px] opacity-70">
-                      <span class="text-xl mb-1">💤</span>
-                      <p class="text-[9px] font-black uppercase tracking-[0.2em] text-stone-400 italic">Tiada Rekod Gambar Sesi Ditemui</p>
-                  </div>
-              @endforelse
-          </div>
-
-          <div x-show="modalOpen"
-               class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-stone-955/90 backdrop-blur-sm"
-               x-transition:enter="transition ease-out duration-200"
-               x-transition:enter-start="opacity-0"
-               x-transition:enter-end="opacity-100"
-               x-transition:leave="transition ease-in duration-150"
-               x-transition:leave-start="opacity-100"
-               x-transition:leave-end="opacity-0"
-               x-cloak
-               @keydown.escape.window="modalOpen = false">
-
-              <div class="relative w-full max-w-2xl bg-white rounded-[32px] p-6 shadow-xl overflow-hidden flex flex-col items-center"
-                   @click.away="modalOpen = false">
-
-                  <button @click="modalOpen = false" type="button" class="absolute top-4 right-4 z-10 text-stone-400 hover:text-stone-700 p-2 rounded-full hover:bg-stone-100 transition-colors">
-                      <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
-                      </svg>
-                  </button>
-
-                  <h4 class="text-sm font-black text-stone-800 uppercase tracking-widest mb-4">Sorotan Gambar Sesi</h4>
-
-                  <div class="relative w-full aspect-[4/3] bg-stone-50 rounded-2xl flex items-center justify-center overflow-hidden border border-stone-100">
-                      <template x-if="activeImages.length > 0">
-                          <img :src="'/storage/' + activeImages[currentImageIndex]" class="w-full h-full object-cover transition-all duration-300" alt="Gambar Sesi">
-                      </template>
-
-                      <button x-show="activeImages.length > 1"
-                              @click="currentImageIndex = (currentImageIndex === 0) ? activeImages.length - 1 : currentImageIndex - 1"
-                              class="absolute left-3 bg-white/90 hover:bg-white text-stone-800 p-2.5 rounded-full shadow-md hover:scale-105 transition-all">
-                          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M15 19l-7-7 7-7" />
-                          </svg>
-                      </button>
-
-                      <button x-show="activeImages.length > 1"
-                              @click="currentImageIndex = (currentImageIndex === activeImages.length - 1) ? 0 : currentImageIndex + 1"
-                              class="absolute right-3 bg-white/90 hover:bg-white text-stone-800 p-2.5 rounded-full shadow-md hover:scale-105 transition-all">
-                          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M9 5l7 7-7 7" />
-                          </svg>
-                      </button>
-                  </div>
-
-                  <div x-show="activeImages.length > 1" class="mt-3 text-xs font-bold text-stone-500 bg-stone-100 py-1 px-3 rounded-full">
-                      <span x-text="currentImageIndex + 1"></span> / <span x-text="activeImages.length"></span>
-                  </div>
-              </div>
-          </div>
-      </section>
-
-    </div>
-
 
     <x-footer />
 

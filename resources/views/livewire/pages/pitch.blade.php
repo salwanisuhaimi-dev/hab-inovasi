@@ -1,6 +1,7 @@
 <?php
 
 use App\Models\Pitch;
+use App\Models\PitchComment;
 use App\Models\Vote;
 use App\Models\Review;
 use function Livewire\Volt\{layout, state, computed};
@@ -13,6 +14,7 @@ state([
     'showModal' => false,
     'showViewModal' => false,
     'viewingPitch' => null,
+    'commentBody' => '',
     'title' => '',
     'description' => '',
     'method' => '',
@@ -37,23 +39,25 @@ $topPitch = computed(function () {
 });
 
 $pitches = computed(function () {
-    return Pitch::withCount('votes')
+    return Pitch::withCount(['votes', 'comments']) // <-- Added 'comments'
         ->withExists(['votes as has_voted' => function($query) {
             $query->where('user_id', auth()->id());
         }])
-        ->orderByDesc('votes_count') // Paling tinggi undi gerenti duduk atas sekali (Index 0)
-        ->latest() // Pemutus seri jika undi sama
+        ->orderByDesc('votes_count')
+        ->latest()
         ->get();
 });
 
+// Update viewDetails to load comments with user & department
 $viewDetails = function($id) {
-    $this->viewingPitch = Pitch::withCount('votes')
-        ->with(['votes.user' => function($query) {
-            // Mengambil maklumat pengundi dan jabatan mereka (jika perlu dipapar)
-            $query->with('department');
-        }])
+    $this->viewingPitch = Pitch::withCount(['votes', 'comments'])
+        ->with([
+            'votes.user.department',
+            'comments.user.department', // <-- Load comments
+        ])
         ->find($id);
 
+    $this->commentBody = '';
     $this->showViewModal = true;
 };
 
@@ -81,36 +85,6 @@ $vote = function (Pitch $pitch) {
     }
 };
 
-$reviews = computed(function () {
-    return Review::query()
-        ->with(['user'])
-        ->where('page_name', 'pitch')
-        ->latest()
-        ->limit(5)
-        ->get();
-});
-
-$save = function () {
-    $this->validate([
-      'body' => 'required|string|max:1000',
-      'rating' => 'required|integer|min:1|max:5',
-    ]);
-
-    Review::create([
-        'user_id' => auth()->id(),
-        'body' => $this->body,
-        'rating' => $this->rating,
-        'page_name' => 'pitch',
-    ]);
-
-    $this->body = '';
-    $this->rating = 5;
-
-    session()->flash('success', 'Ulasan anda telah berjaya dihantar!');
-
-    $this->dispatch('review-added');
-};
-
 $delete = function ($id) {
     $review = Review::find($id);
 
@@ -120,6 +94,58 @@ $delete = function ($id) {
         session()->flash('success', 'Ulasan anda telah dipadam!');
 
         $this->dispatch('review-added');
+    }
+};
+
+$addComment = function () {
+    if (!auth()->check()) {
+        return redirect()->route('login');
+    }
+
+    $this->validate([
+        'commentBody' => 'required|string|max:1000',
+    ], [
+        'commentBody.required' => 'Sila tulis komen anda terlebih dahulu.',
+        'commentBody.max' => 'Komen tidak boleh melebihi 1000 aksara.',
+    ]);
+
+    if (!$this->viewingPitch) return;
+
+    PitchComment::create([
+        'pitch_id' => $this->viewingPitch->id,
+        'user_id' => auth()->id(),
+        'body' => trim($this->commentBody),
+    ]);
+
+    $this->commentBody = '';
+
+    // Refresh the modal data so the new comment appears immediately
+    $this->viewingPitch = Pitch::withCount(['votes', 'comments'])
+        ->with([
+            'votes.user.department',
+            'comments.user.department',
+        ])
+        ->find($this->viewingPitch->id);
+};
+
+// Delete own comment action (admin can also moderate if needed)
+$deleteComment = function ($commentId) {
+    $comment = PitchComment::find($commentId);
+    $user = auth()->user();
+
+    if (!$comment || !$user) return;
+
+    $isAdmin = (isset($user->is_admin) && $user->is_admin) || (isset($user->role) && $user->role === 'admin');
+
+    if ($comment->user_id === $user->id || $isAdmin) {
+        $comment->delete();
+
+        $this->viewingPitch = Pitch::withCount(['votes', 'comments'])
+            ->with([
+                'votes.user.department',
+                'comments.user.department',
+            ])
+            ->find($this->viewingPitch->id);
     }
 };
 
@@ -395,6 +421,20 @@ $delete = function ($id) {
               Lihat Butiran <span class="inline-block transform group-hover/btn:translate-x-1 transition-transform text-orange-400">&rarr;</span>
          </button>
 
+         <button type="button"
+            wire:click="viewDetails({{ $pitch->id }})"
+            class="flex items-center gap-2 bg-white px-3.5 py-1.5 rounded-2xl border border-stone-200 hover:border-orange-300 shadow-2xs transition-all duration-300 cursor-pointer group/comment"
+            title="Lihat & Tambah Komen">
+            <span class="w-7 h-7 inline-flex items-center justify-center rounded-xl text-stone-400 group-hover/comment:text-orange-500 transition-colors">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+                     <path stroke-linecap="round" stroke-linejoin="round" d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z" />
+                </svg>
+            </span>
+            <span class="text-xs font-mono font-black text-stone-800 pr-0.5">
+                {{ $pitch->comments_count ?? 0 }}
+            </span>
+        </button>
+
          <!-- TUKAR: bg-stone-800/60 & border-white/10 -> bg-white & border-pink-200 -->
          <div class="flex items-center gap-2 bg-white px-3.5 py-1.5 rounded-2xl border border-pink-200 shadow-2xs transition-all duration-300 group-hover:border-orange-300">
               @if(!auth()->check())
@@ -556,6 +596,94 @@ $delete = function ($id) {
                         </p>
                     </div>
                 </div>
+
+                <!-- Comments Section -->
+<div class="space-y-4 pt-6 border-t border-stone-100">
+    <div class="flex items-center justify-between">
+        <h4 class="text-xs font-black text-stone-800 uppercase tracking-wider flex items-center gap-2">
+            💬 Komen & Maklum Balas
+            <span class="px-2 py-0.5 bg-orange-100 text-orange-700 rounded-full text-[10px] font-mono">
+                {{ $viewingPitch->comments_count ?? $viewingPitch->comments->count() }}
+            </span>
+        </h4>
+    </div>
+
+    <!-- Comment Input Form -->
+    @auth
+        <form wire:submit.prevent="addComment" class="space-y-2.5">
+            <textarea
+                wire:model="commentBody"
+                rows="3"
+                placeholder="Kongsi pandangan atau cadangan penambahbaikan anda..."
+                class="w-full rounded-2xl border border-stone-200 bg-stone-50/70 px-4 py-3 text-sm text-stone-700 placeholder-stone-400 focus:border-orange-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-orange-100 transition-all resize-none"
+            ></textarea>
+            @error('commentBody')
+                <p class="text-xs text-rose-600 font-semibold">{{ $message }}</p>
+            @enderror
+            <div class="flex justify-end">
+                <button type="submit"
+                        wire:loading.attr="disabled"
+                        class="px-5 py-2.5 bg-gradient-to-r from-orange-500 to-amber-500 hover:from-orange-600 hover:to-amber-600 text-white text-[10px] font-black uppercase tracking-widest rounded-xl shadow-sm transition-all cursor-pointer disabled:opacity-50">
+                    <span wire:loading.remove wire:target="addComment">Hantar Komen</span>
+                    <span wire:loading wire:target="addComment">Menghantar...</span>
+                </button>
+            </div>
+        </form>
+    @else
+        <div class="bg-stone-50 border border-dashed border-stone-200 rounded-2xl p-4 flex items-center justify-between gap-4">
+            <p class="text-xs text-stone-500 font-medium">Log masuk untuk berkongsi komen atau cadangan terhadap idea ini.</p>
+            <a href="{{ route('login') }}?intended={{ urlencode(request()->fullUrl()) }}"
+               class="shrink-0 px-4 py-2 bg-stone-900 text-white text-[10px] font-black uppercase tracking-wider rounded-xl hover:bg-stone-800 transition-colors">
+                Log Masuk
+            </a>
+        </div>
+    @endauth
+
+    <!-- Comments List -->
+    <div class="space-y-3 max-h-72 overflow-y-auto pr-1">
+        @forelse($viewingPitch->comments as $comment)
+            <div class="bg-stone-50/80 border border-stone-100 rounded-2xl p-4 space-y-1.5">
+                <div class="flex items-start justify-between gap-2">
+                    <div class="flex items-center gap-2.5">
+                        <div class="w-8 h-8 rounded-xl bg-gradient-to-br from-orange-400 to-rose-400 flex items-center justify-center text-white text-[10px] font-black">
+                            @php
+                                $cName = $comment->user->name ?? 'U';
+                                $cWords = explode(' ', trim($cName));
+                                $cInitials = strtoupper(substr($cWords[0], 0, 1) . (isset($cWords[1]) ? substr($cWords[1], 0, 1) : ''));
+                            @endphp
+                            {{ $cInitials }}
+                        </div>
+                        <div>
+                            <p class="text-xs font-black text-stone-800 leading-tight">
+                                {{ $comment->user->name ?? 'Pengguna' }}
+                                @if($comment->user_id === $viewingPitch->user_id)
+                                    <span class="ml-1 px-1.5 py-0.5 bg-amber-100 text-amber-700 text-[9px] rounded-md uppercase tracking-wider">Pemilik Idea</span>
+                                @endif
+                            </p>
+                            <p class="text-[10px] text-stone-400 font-medium">
+                                {{ $comment->user->department->name ?? 'JPA' }} • {{ $comment->created_at->diffForHumans() }}
+                            </p>
+                        </div>
+                    </div>
+
+                    @if(auth()->check() && (auth()->id() === $comment->user_id || (auth()->user()->is_admin ?? false) || (auth()->user()->role ?? '') === 'admin'))
+                        <button type="button"
+                                wire:click="deleteComment({{ $comment->id }})"
+                                wire:confirm="Padam komen ini?"
+                                class="text-[10px] font-bold text-stone-400 hover:text-rose-500 transition-colors cursor-pointer">
+                            Padam
+                        </button>
+                    @endif
+                </div>
+                <p class="text-sm text-stone-700 leading-relaxed pl-[42px] whitespace-pre-line">{{ $comment->body }}</p>
+            </div>
+        @empty
+            <p class="text-center text-xs text-stone-400 italic py-4">
+                Belum ada komen lagi. Jadilah yang pertama memberi maklum balas!
+            </p>
+        @endforelse
+    </div>
+</div>
 
                 <div class="flex items-center justify-end pt-4 border-t border-stone-100">
                     <button @click="open = false; $wire.set('showViewModal', false)" class="px-6 py-3 bg-stone-900 hover:bg-stone-800 text-white text-[10px] font-black uppercase tracking-[0.2em] rounded-2xl transition-all shadow-md">

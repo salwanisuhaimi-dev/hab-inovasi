@@ -13,7 +13,6 @@ class Review extends Model
     protected $fillable = [
         'user_id',
         'body',
-        'page_name',
         'rating'
     ];
 

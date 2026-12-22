@@ -5,7 +5,8 @@ use App\Models\Quiz;
 use App\Models\Program;
 use App\Models\Winner;
 use App\Models\ArchiveCompetition;
-use function Livewire\Volt\{layout, with, state, mount};
+use App\Models\Review;
+use function Livewire\Volt\{layout, with, state, mount, rules, computed};
 use Illuminate\Support\Carbon;
 
 layout('layouts.landing');
@@ -19,7 +20,47 @@ state([
     'showWinnerPortalModal' => false,
     'selectedActiveProgram' => null,
     'activeProgramWinners'  => [],
+    'body' => '',
+    'rating' => 5,
 ]);
+
+rules([
+    'body' => 'required|min:3|max:1000',
+    'rating' => 'required|integer|min:1|max:5',
+]);
+
+$reviews = computed(function () {
+    return Review::with('user')->latest()->get();
+});
+
+$save = function () {
+    if (!Auth::check()) {
+        return redirect()->route('login');
+    }
+
+    $this->validate();
+
+    Review::create([
+        'user_id' => Auth::id(),
+        'body' => $this->body,
+        'rating' => $this->rating,
+    ]);
+
+    $this->reset(['body']);
+    $this->rating = 5;
+
+    session()->flash('success', 'Terima kasih! Ulasan anda telah dihantar.');
+};
+
+$delete = function ($id) {
+    $review = Review::where('id', $id)
+        ->where('user_id', Auth::id())
+        ->first();
+
+    if ($review) {
+        $review->delete();
+    }
+};
 
 // Helper function to load winners (ArchiveCompetition first, fallback to winners table)
 $loadProgramWinners = function ($program) {
@@ -277,6 +318,8 @@ $viewWinners = function ($programId) use ($loadProgramWinners) {
               animation: gradientFlow 5s ease-in-out infinite;
           }
       </style>
+
+
 
         <section class="relative mx-auto max-w-7xl px-6" style="margin-top: -100px; z-index: 30;">
             <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
@@ -674,62 +717,264 @@ $viewWinners = function ($programId) use ($loadProgramWinners) {
     </script>
 
 
-    <section id="info" class="relative py-24 bg-gray-50 overflow-hidden">
-        <div class="absolute top-0 right-0 -translate-y-1/2 translate-x-1/4 w-96 h-96 bg-blue-100/50 rounded-full blur-3xl"></div>
-        <div class="absolute bottom-0 left-0 translate-y-1/2 -translate-x-1/4 w-72 h-72 bg-indigo-100/50 rounded-full blur-3xl"></div>
-
-        <div class="max-w-7xl mx-auto px-6 relative z-10">
-            <div class="flex flex-col lg:flex-row items-center gap-16">
-              <div class="w-full lg:w-1/2 relative overflow-visible p-6">
-                  <div class="relative z-10 rounded-[2.5rem] overflow-hidden shadow-2xl border-8 border-white">
-                      <img src="{{ asset('images/jpa.jpg') }}"
-                           class="w-full h-[450px] object-cover"
-                           alt="Gambar">
-                  </div>
-                  <!--<div class="absolute -left-2 md:-left-4 bottom-16 bg-white p-6 rounded-2xl shadow-xl z-20">
-                      <div class="flex items-center space-x-4">
-                          <div class="flex -space-x-2">
-                              <div class="w-8 h-8 rounded-full bg-blue-500 border-2 border-white"></div>
-                              <div class="w-8 h-8 rounded-full bg-indigo-500 border-2 border-white"></div>
-                              <div class="w-8 h-8 rounded-full bg-cyan-500 border-2 border-white"></div>
-                          </div>
-
-                      </div>
-                  </div>-->
-              </div>
-              <div class="w-full lg:w-1/2">
-                    <span class="text-blue-600 font-bold text-xs uppercase tracking-[0.3em] mb-4 block">Mengenai Kami</span>
-                    <h2 class="text-4xl font-bold text-gray-900 mb-6 tracking-tight">
-                        Memacu Budaya <span class="text-blue-600 italic">Kreativiti</span> Dalam Organisasi.
-                    </h2>
-                    <p class="text-gray-600 text-lg leading-relaxed mb-8">
-                        Hab Inovasi merupakan inisiatif digital yang direka khas untuk menjadi pusat rujukan idea dan solusi kreatif. Kami percaya bahawa setiap warga jabatan mempunyai potensi untuk membawa perubahan positif melalui teknologi dan inovasi.
-                    </p>
-
-                    <div class="space-y-4 mb-10">
-                        <div class="flex items-start space-x-4">
-                            <div class="mt-1 w-5 h-5 bg-blue-100 rounded-full flex items-center justify-center text-blue-600 flex-shrink-0">
-                                <svg class="w-3 h-3" fill="currentColor" viewBox="0 0 20 20"><path d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z"/></svg>
-                            </div>
-                            <p class="text-gray-700 font-medium">Melahirkan bakat inovasi yang kompetitif.</p>
+    <!-- Shared wrapper: unified background & ambient glows -->
+    <div class="relative bg-gradient-to-b from-gray-50 via-white to-gray-50 overflow-hidden">
+        <!-- Shared soft glows bleeding seamlessly across both sections -->
+        <div class="pointer-events-none absolute top-1/2 -left-24 -translate-y-1/2 w-[450px] h-[450px] bg-indigo-300/60 rounded-full blur-[120px]"></div>
+        <div class="pointer-events-none absolute bottom-0 right-0 translate-y-1/4 w-[480px] h-[480px] bg-orange-300/60 rounded-full blur-[120px]"></div>
+        <!-- Section 1: Info -->
+        <section id="info" class="relative py-24">
+            <div class="max-w-7xl mx-auto px-6 relative z-10">
+                <div class="flex flex-col lg:flex-row items-center gap-16">
+                    <div class="w-full lg:w-1/2 relative overflow-visible p-6">
+                        <div class="relative z-10 rounded-[2.5rem] overflow-hidden shadow-2xl border-8 border-white">
+                            <img src="{{ asset('images/jpa.jpg') }}"
+                                 class="w-full h-[450px] object-cover"
+                                 alt="Gambar">
                         </div>
-                        <div class="flex items-start space-x-4">
-                            <div class="mt-1 w-5 h-5 bg-blue-100 rounded-full flex items-center justify-center text-blue-600 flex-shrink-0">
-                                <svg class="w-3 h-3" fill="currentColor" viewBox="0 0 20 20"><path d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z"/></svg>
+                    </div>
+                    <div class="w-full lg:w-1/2">
+                        <span class="text-blue-600 font-bold text-xs uppercase tracking-[0.3em] mb-4 block">Mengenai Kami</span>
+                        <h2 class="text-4xl font-bold text-gray-900 mb-6 tracking-tight">
+                            Memacu Budaya <span class="text-blue-600 italic">Kreativiti</span> Dalam Organisasi.
+                        </h2>
+                        <p class="text-gray-600 text-lg leading-relaxed mb-8">
+                            Hab Inovasi merupakan inisiatif digital yang direka khas untuk menjadi pusat rujukan idea dan solusi kreatif. Kami percaya bahawa setiap warga jabatan mempunyai potensi untuk membawa perubahan positif melalui teknologi dan inovasi.
+                        </p>
+
+                        <div class="space-y-4 mb-10">
+                            <div class="flex items-start space-x-4">
+                                <div class="mt-1 w-5 h-5 bg-blue-100 rounded-full flex items-center justify-center text-blue-600 flex-shrink-0">
+                                    <svg class="w-3 h-3" fill="currentColor" viewBox="0 0 20 20"><path d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z"/></svg>
+                                </div>
+                                <p class="text-gray-700 font-medium">Melahirkan bakat inovasi yang kompetitif.</p>
                             </div>
-                            <p class="text-gray-700 font-medium">Memudahkan akses kepada arkib idea digital.</p>
+                            <div class="flex items-start space-x-4">
+                                <div class="mt-1 w-5 h-5 bg-blue-100 rounded-full flex items-center justify-center text-blue-600 flex-shrink-0">
+                                    <svg class="w-3 h-3" fill="currentColor" viewBox="0 0 20 20"><path d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z"/></svg>
+                                </div>
+                                <p class="text-gray-700 font-medium">Memudahkan akses kepada arkib idea digital.</p>
+                            </div>
+                        </div>
+
+                        <a href="{{ route('info') }}" class="inline-flex items-center px-8 py-4 bg-blue-600 text-white rounded-2xl font-bold hover:bg-blue-700 transition shadow-lg shadow-blue-200 group">
+                            Ketahui Lebih Lanjut
+                            <svg class="w-5 h-5 ml-2 transform group-hover:translate-x-1 transition" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 8l4 4m0 0l-4 4m4-4H3"></path></svg>
+                        </a>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Section 2: Reviews -->
+        <section
+            x-data="{
+                active: 0,
+                total: {{ $this->reviews->count() }},
+                next() { if (this.total > 0) this.active = (this.active + 1) % this.total },
+                prev() { if (this.total > 0) this.active = (this.active - 1 + this.total) % this.total },
+                goTo(index) { this.active = index }
+            }"
+            x-on:review-saved.window="active = 0; total = $wire.reviews ? $wire.reviews.length : total"
+            class="relative text-zinc-900 py-24 px-4 sm:px-6 lg:px-8"
+        >
+            <div class="relative z-10 max-w-7xl mx-auto">
+                <div class="grid grid-cols-1 lg:grid-cols-12 gap-12 items-start">
+
+                    <!-- LEFT COLUMN: Heading + Submit a Review Form -->
+                    <div class="lg:col-span-5 flex flex-col gap-8">
+                        <div>
+                            <h2 class="text-4xl md:text-5xl font-black tracking-tight leading-[1.08] mb-4 text-gray-900">
+                                Suara Anda<br>
+                                <span class="text-transparent bg-clip-text bg-gradient-to-r from-blue-600 to-indigo-600">
+                                    Inspirasi Langkah Kami
+                                </span>
+                            </h2>
+                            <p class="text-gray-600 text-sm md:text-base leading-relaxed max-w-md">
+                                Kongsikan pengalaman, pandangan dan cadangan anda bersama kami. Setiap maklum balas amat bermakna dalam usaha membina platform yang lebih baik, interaktif dan bermanfaat.
+                            </p>
+                        </div>
+
+                        <!-- Submit a Review Card -->
+                        <div class="bg-white/90 backdrop-blur-sm border border-gray-200/80 rounded-2xl p-6 shadow-xl shadow-blue-100/50">
+                            <div class="flex items-center justify-between mb-4">
+                                <h3 class="text-xs font-extrabold uppercase tracking-widest text-gray-800">
+                                    Kongsikan Pandangan
+                                </h3>
+                                <span class="text-[11px] text-blue-600 font-semibold"></span>
+                            </div>
+
+                            @guest
+                                <p class="text-gray-500 text-sm mb-5 leading-relaxed">
+                                    Log masuk akaun ada dan kongsikan pandangan anda.
+                                </p>
+                                <a href="{{ route('login') }}?intended={{ urlencode(url()->current()) }}"
+                                   class="inline-flex items-center justify-center gap-2 bg-blue-600 hover:bg-blue-700 text-white font-bold text-sm px-6 py-2.5 rounded-xl transition-all shadow-md shadow-blue-200/60">
+                                    Log Masuk Untuk Berkongsi
+                                    <span aria-hidden="true">→</span>
+                                </a>
+                            @endguest
+
+                            @auth
+                                <form wire:submit.prevent="save" class="space-y-4">
+                                    @if (session()->has('success'))
+                                        <div class="bg-emerald-50 border border-emerald-200 text-emerald-700 text-xs font-medium px-4 py-3 rounded-xl">
+                                            {{ session('success') }}
+                                        </div>
+                                    @endif
+
+                                    <!-- Star Rating Picker -->
+                                    <div class="flex items-center justify-between bg-gray-50 border border-gray-200/80 rounded-xl px-4 py-2.5">
+                                        <span class="text-xs font-semibold text-gray-500">Penilaian</span>
+                                        <div class="flex items-center gap-1">
+                                            @for ($i = 1; $i <= 5; $i++)
+                                                <button type="button"
+                                                        wire:click="$set('rating', {{ $i }})"
+                                                        class="text-xl leading-none transition-transform hover:scale-125 focus:outline-none">
+                                                    <span class="{{ $i <= $rating ? 'text-amber-400' : 'text-gray-300' }}">★</span>
+                                                </button>
+                                            @endfor
+                                            <span class="text-xs font-bold text-gray-800 ml-2">{{ number_format($rating, 1) }}</span>
+                                        </div>
+                                    </div>
+
+                                    <!-- Review Textarea -->
+                                    <div>
+                                        <textarea
+                                            wire:model="body"
+                                            rows="3"
+                                            placeholder="Kongsikan sesuatu..."
+                                            class="w-full bg-gray-50 border border-gray-200/80 focus:bg-white focus:border-blue-400 focus:ring-2 focus:ring-blue-100 rounded-xl p-3.5 text-sm text-gray-900 placeholder:text-gray-400 outline-none transition-all resize-none"></textarea>
+                                        @error('body')
+                                            <span class="text-red-500 text-xs mt-1 block">{{ $message }}</span>
+                                        @enderror
+                                    </div>
+
+                                    <!-- Submit Button -->
+                                    <button type="submit"
+                                            wire:loading.attr="disabled"
+                                            class="w-full bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white font-bold text-sm py-3 rounded-xl shadow-lg shadow-blue-200/60 transition-all flex items-center justify-center gap-2 disabled:opacity-50">
+                                        <span wire:loading.remove>Hantar</span>
+                                        <span wire:loading>Memuatkan...</span>
+                                    </button>
+                                </form>
+                            @endauth
                         </div>
                     </div>
 
-                    <a href="{{ route('info') }}" class="inline-flex items-center px-8 py-4 bg-blue-600 text-white rounded-2xl font-bold hover:bg-blue-700 transition shadow-lg shadow-blue-200 group">
-                        Ketahui Lebih Lanjut
-                        <svg class="w-5 h-5 ml-2 transform group-hover:translate-x-1 transition" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 8l4 4m0 0l-4 4m4-4H3"></path></svg>
-                    </a>
+                    <!-- RIGHT COLUMN: Featured Testimonial Carousel -->
+                    <div class="lg:col-span-7 flex flex-col">
+                        <!-- Top-Right Navigation Arrows -->
+                        @if ($this->reviews->count() > 1)
+                            <div class="flex items-center justify-end gap-2 mb-6">
+                                <button type="button"
+                                        @click="prev()"
+                                        class="w-10 h-10 rounded-full bg-white/80 border border-gray-200 text-gray-500 hover:text-blue-600 hover:border-blue-300 shadow-sm flex items-center justify-center transition-all focus:outline-none"
+                                        aria-label="Previous review">
+                                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-4 h-4">
+                                        <path stroke-linecap="round" stroke-linejoin="round" d="M10.5 19.5 3 12m0 0 7.5-7.5M3 12h18" />
+                                    </svg>
+                                </button>
+                                <button type="button"
+                                        @click="next()"
+                                        class="w-10 h-10 rounded-full bg-white/80 border border-gray-200 text-gray-500 hover:text-blue-600 hover:border-blue-300 shadow-sm flex items-center justify-center transition-all focus:outline-none"
+                                        aria-label="Next review">
+                                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-4 h-4">
+                                        <path stroke-linecap="round" stroke-linejoin="round" d="M13.5 4.5 21 12m0 0-7.5 7.5M21 12H3" />
+                                    </svg>
+                                </button>
+                            </div>
+                        @endif
+
+                        <!-- Review Card -->
+                        @forelse ($this->reviews as $index => $review)
+                            <div
+                                x-show="active === {{ $index }}"
+                                x-transition:enter="transition ease-out duration-300"
+                                x-transition:enter-start="opacity-0 translate-x-4"
+                                x-transition:enter-end="opacity-100 translate-x-0"
+                                class="bg-white/95 backdrop-blur-md border border-gray-200/80 rounded-3xl p-8 md:p-12 shadow-2xl shadow-blue-100/50 min-h-[340px] flex flex-col justify-between"
+                            >
+                                <div>
+                                    <!-- Oversized Quote Mark -->
+                                    <div class="text-6xl font-serif text-blue-200 leading-none select-none mb-4">“</div>
+
+                                    <!-- Review Body -->
+                                    <p class="text-gray-700 text-lg md:text-xl leading-relaxed font-medium">
+                                        {{ $review->body }}
+                                    </p>
+                                </div>
+
+                                <!-- Card Footer: Author + Stars -->
+                                <div class="flex flex-wrap items-center justify-between gap-4 mt-10 pt-6 border-t border-gray-100">
+                                    <div class="flex items-center gap-3.5">
+                                        <div class="w-11 h-11 rounded-full bg-gradient-to-br from-blue-50 to-indigo-100 border border-blue-200/70 text-blue-600 flex items-center justify-center font-bold text-sm uppercase shrink-0">
+                                            @php
+                                                $words = explode(' ', trim($review->user->name));
+                                                $initials = isset($words[1])
+                                                    ? substr($words[0], 0, 1) . substr($words[1], 0, 1)
+                                                    : substr($words[0], 0, 2);
+                                            @endphp
+                                            {{ $initials }}
+                                        </div>
+                                        <div>
+                                            <div class="flex items-center gap-2">
+                                                <h4 class="text-sm font-bold text-gray-900 leading-tight">
+                                                    {{ \Illuminate\Support\Str::words($review->user->name, 2, '') }}
+                                                </h4>
+                                                @auth
+                                                    @if ($review->user_id === auth()->id())
+                                                        <button type="button"
+                                                                wire:click="delete({{ $review->id }})"
+                                                                wire:confirm="Delete this review?"
+                                                                class="text-gray-400 hover:text-red-500 transition-colors focus:outline-none"
+                                                                title="Delete review">
+                                                            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor" class="w-3.5 h-3.5">
+                                                                <path stroke-linecap="round" stroke-linejoin="round" d="m14.74 9-.34 9m-4.72 0-.34-9m9.96-3.24l-.81 10.63a2.25 2.25 0 0 1-2.24 2.25H8.55a2.25 2.25 0 0 1-2.24-2.25L5.5 5.76M19.5 5.76A10.5 10.5 0 0 0 4.5 5.76M10.5 3.5h3" />
+                                                            </svg>
+                                                        </button>
+                                                    @endif
+                                                @endauth
+                                            </div>
+                                            <span class="text-xs text-gray-400">{{ $review->created_at->diffForHumans() }}</span>
+                                        </div>
+                                    </div>
+
+                                    <!-- Star Rating Display (warm amber pop) -->
+                                    <div class="flex items-center gap-1 select-none bg-amber-50/70 border border-amber-100 px-3 py-1.5 rounded-full">
+                                        @for ($i = 1; $i <= 5; $i++)
+                                            <span class="text-base {{ $i <= $review->rating ? 'text-amber-400' : 'text-gray-200' }}">★</span>
+                                        @endfor
+                                        <span class="text-xs font-bold text-gray-800 ml-1">{{ number_format($review->rating, 1) }}</span>
+                                    </div>
+                                </div>
+                            </div>
+                        @empty
+                            <div class="bg-white/90 backdrop-blur-sm border border-dashed border-blue-200 rounded-3xl p-12 text-center min-h-[340px] flex flex-col items-center justify-center shadow-lg shadow-blue-100/30">
+                                <div class="text-5xl font-serif text-blue-200 mb-3">“</div>
+                                <p class="text-gray-500 text-base">No reviews yet. Be the first to share your experience on the left!</p>
+                            </div>
+                        @endforelse
+
+                        <!-- Bottom Pagination Dots -->
+                        @if ($this->reviews->count() > 1)
+                            <div class="flex items-center justify-center gap-2 mt-8">
+                                @foreach ($this->reviews as $index => $review)
+                                    <button type="button"
+                                            @click="goTo({{ $index }})"
+                                            :class="active === {{ $index }} ? 'w-10 bg-blue-600' : 'w-2 bg-gray-300 hover:bg-gray-400'"
+                                            class="h-1.5 rounded-full transition-all duration-300 focus:outline-none"
+                                            aria-label="Go to review {{ $index + 1 }}">
+                                    </button>
+                                @endforeach
+                            </div>
+                        @endif
+                    </div>
+
                 </div>
             </div>
-        </div>
-    </section>
-
+        </section>
+    </div>
     <x-footer />
 </div>
 

@@ -33,70 +33,64 @@ mount(function (Program $program) {
 
     <x-top-nav />
 
-    {{-- Top Navigation / Back Button --}}
-    <div class="bg-white border-b border-gray-200 sticky top-0 z-20">
-        <div class="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 h-14 flex items-center justify-between">
-      
-
-            <button type="button"
-                    onclick="window.print()"
-                    class="print:hidden inline-flex items-center gap-1.5 px-3 py-1.5 bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-xl text-xs font-bold transition">
-                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"/>
-                </svg>
-                Cetak / PDF
-            </button>
-        </div>
-    </div>
-
     <div class="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 pt-6 space-y-6">
 
-        {{-- Program Hero Card --}}
-        <div class="bg-white rounded-3xl border border-gray-200 overflow-hidden shadow-sm">
-            @if($program->image_path)
-                <div class="h-48 sm:h-64 w-full bg-gray-100 overflow-hidden">
-                    <img src="{{ asset('storage/' . $program->image_path) }}"
-                         alt="{{ $program->title }}"
-                         class="w-full h-full object-cover">
-                </div>
-            @endif
+      {{-- Program Hero Card --}}
+<div class="bg-white rounded-3xl border border-gray-200 overflow-hidden shadow-sm">
+  @if($program->image_path)
+      <div class="h-48 sm:h-64 w-full bg-gray-100 overflow-hidden">
+          <img src="{{ asset('storage/' . $program->image_path) }}"
+               alt="{{ $program->title }}"
+               class="w-full h-full object-cover">
+      </div>
+  @endif
 
-            <div class="p-6 sm:p-8">
-                <div class="flex flex-wrap items-center gap-2 mb-3">
-                    <span class="px-3 py-1 rounded-full bg-blue-50 text-blue-700 text-[11px] font-bold uppercase tracking-wider">
-                        Agenda Program
-                    </span>
-                    @if($program->start_date)
-                        <span class="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-gray-100 text-gray-700 text-[11px] font-semibold">
-                            <svg class="w-3.5 h-3.5 text-gray-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/>
-                            </svg>
-                            {{ \Illuminate\Support\Carbon::parse($program->start_date)->translatedFormat('d F Y') }}
-                            @if($program->end_date && $program->end_date !== $program->start_date)
-                                – {{ \Illuminate\Support\Carbon::parse($program->end_date)->translatedFormat('d F Y') }}
-                            @endif
-                        </span>
-                    @endif
-                    @if($program->location)
-                        <span class="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-gray-100 text-gray-700 text-[11px] font-semibold">
-                            <svg class="w-3.5 h-3.5 text-gray-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z"/>
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z"/>
-                            </svg>
-                            {{ $program->location }}
-                        </span>
-                    @endif
-                </div>
+  <div class="p-6 sm:p-8">
+      <div class="flex flex-wrap items-center gap-2 mb-3">
+          <span class="px-3 py-1 rounded-full bg-blue-50 text-blue-700 text-[11px] font-bold uppercase tracking-wider">
+              Agenda Program
+          </span>
+          @if($program->start_date)
+              <span class="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-gray-100 text-gray-700 text-[11px] font-semibold">
+                  <svg class="w-3.5 h-3.5 text-gray-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/>
+                  </svg>
+                  {{ \Illuminate\Support\Carbon::parse($program->start_date)->translatedFormat('d F Y') }}
+                  @if($program->end_date && $program->end_date !== $program->start_date)
+                      – {{ \Illuminate\Support\Carbon::parse($program->end_date)->translatedFormat('d F Y') }}
+                  @endif
+              </span>
+          @endif
+          @if($program->location)
+              <span class="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-gray-100 text-gray-700 text-[11px] font-semibold">
+                  <svg class="w-3.5 h-3.5 text-gray-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z"/>
+                      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z"/>
+                  </svg>
+                  {{ $program->location }}
+              </span>
+          @endif
 
-                <h1 class="text-xl sm:text-2xl font-extrabold text-gray-900 leading-tight">
-                    {{ $program->title }}
-                </h1>
+          {{-- Print Button (pushed to the right) --}}
+          <button type="button"
+                  onclick="window.print()"
+                  class="print:hidden sm:ml-auto inline-flex items-center gap-1.5 px-3.5 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-full text-[11px] font-bold shadow-sm transition">
+              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"/>
+              </svg>
+              Cetak / PDF
+          </button>
+      </div>
 
-                @if($program->description)
-                    <p class="mt-3 text-sm text-gray-600 leading-relaxed whitespace-pre-line">{{ $program->description }}</p>
-                @endif
-            </div>
-        </div>
+      <h1 class="text-xl sm:text-2xl font-extrabold text-gray-900 leading-tight">
+          {{ $program->title }}
+      </h1>
+
+      @if($program->description)
+          <p class="mt-3 text-sm text-gray-600 leading-relaxed whitespace-pre-line">{{ $program->description }}</p>
+      @endif
+  </div>
+</div>
 
         <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
 

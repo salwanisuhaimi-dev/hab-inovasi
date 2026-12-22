@@ -3,6 +3,8 @@
 use App\Models\Program;
 use App\Models\QuizSubmission;
 use App\Models\Winner;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use function Livewire\Volt\{layout, state, with, usesPagination};
 
 layout('layouts.app');
@@ -17,6 +19,11 @@ state([
     // Announcement Modal States
     'showAnnounceModal' => false,
     'selectedWinners' => [], // Map: [submission_id => 'Juara' / 'Naib Juara' / etc]
+
+    // Analytics Modal States
+    'showAnalyticsModal' => false,
+    'deptAnalytics' => [],
+    'totalAnalyticsSubmissions' => 0,
 ]);
 
 with([
@@ -49,6 +56,169 @@ $viewDetails = function ($id) {
     ])->find($id);
 
     $this->showModal = true;
+};
+
+// Generate Analytics Report by Department
+$openAnalyticsModal = function () {
+    $rows = DB::table('quiz_submissions')
+        ->join('submissions', 'quiz_submissions.submission_id', '=', 'submissions.id')
+        ->join('users', 'submissions.user_id', '=', 'users.id')
+        ->leftJoin('departments', 'users.department_id', '=', 'departments.id')
+        ->where('submissions.program_id', $this->program->id)
+        ->select(
+            DB::raw("COALESCE(departments.name, 'Tiada Bahagian') as department_name"),
+            DB::raw('COUNT(quiz_submissions.id) as total_submissions'),
+            DB::raw('ROUND(AVG(quiz_submissions.score), 1) as avg_score'),
+            DB::raw('MAX(quiz_submissions.score) as highest_score')
+        )
+        ->groupBy('departments.id', 'departments.name')
+        ->orderByDesc('total_submissions')
+        ->orderByDesc('avg_score')
+        ->get();
+
+    $total = $rows->sum('total_submissions');
+    $this->totalAnalyticsSubmissions = $total;
+
+    $this->deptAnalytics = $rows->map(function ($row) use ($total) {
+        return [
+            'name'       => $row->department_name,
+            'count'      => (int) $row->total_submissions,
+            'percentage' => $total > 0 ? round(($row->total_submissions / $total) * 100, 1) : 0,
+            'avg_score'  => $row->avg_score,
+            'high_score' => $row->highest_score,
+        ];
+    })->toArray();
+
+    $this->showAnalyticsModal = true;
+};
+
+// Export Department Analytics to Styled Excel (.xls) — No extra packages needed
+$exportAnalyticsCsv = function () {
+    if (empty($this->deptAnalytics)) {
+        return;
+    }
+
+    $filename = 'laporan-analitik-' . Str::slug($this->program->title) . '-' . now()->format('Ymd') . '.xls';
+    $data = $this->deptAnalytics;
+    $programTitle = htmlspecialchars($this->program->title, ENT_QUOTES, 'UTF-8');
+    $totalSubs = $this->totalAnalyticsSubmissions;
+    $deptCount = count($data);
+    $generatedAt = now()->format('d/m/Y h:i A');
+    $topDept = $data[0] ?? null;
+
+    $overallAvgScore = $deptCount > 0
+        ? number_format((float) round(collect($data)->avg('avg_score'), 1), 1)
+        : '0.0';
+    $overallHighScore = $deptCount > 0
+        ? number_format((float) collect($data)->max('high_score'), 1)
+        : '0.0';
+
+    $topDeptRow = '';
+    if ($topDept) {
+        $topName = htmlspecialchars($topDept['name'], ENT_QUOTES, 'UTF-8');
+        $topDeptRow = '<tr>'
+            . '<td colspan="2" class="meta-label">Bahagian Penyertaan Tertinggi</td>'
+            . '<td colspan="4" class="meta-value">' . $topName . ' (' . $topDept['count'] . ' penyertaan / ' . $topDept['percentage'] . '%)</td>'
+            . '</tr>';
+    }
+
+    $dataRows = '';
+    foreach ($data as $index => $dept) {
+        $rowClass = $index === 0 ? 'row-top' : ($index % 2 === 1 ? 'row-alt' : 'row-normal');
+        $name = htmlspecialchars($dept['name'], ENT_QUOTES, 'UTF-8');
+        $pct = number_format((float) $dept['percentage'], 1);
+        $avg = number_format((float) $dept['avg_score'], 1);
+        $high = number_format((float) $dept['high_score'], 1);
+
+        $dataRows .= '<tr class="' . $rowClass . '">'
+            . '<td class="center">' . ($index + 1) . '</td>'
+            . '<td>' . $name . '</td>'
+            . '<td class="center">' . $dept['count'] . '</td>'
+            . '<td class="center">' . $pct . '%</td>'
+            . '<td class="center">' . $avg . '%</td>'
+            . '<td class="center">' . $high . '%</td>'
+            . '</tr>';
+    }
+
+    $html = <<<HTML
+<html xmlns:o="urn:schemas-microsoft-com:office:office"
+      xmlns:x="urn:schemas-microsoft-com:office:excel"
+      xmlns="http://www.w3.org/TR/REC-html40">
+<head>
+    <meta charset="UTF-8">
+    <style>
+        body { font-family: Calibri, Arial, sans-serif; font-size: 11pt; }
+        table { border-collapse: collapse; }
+        th, td { padding: 8px 10px; vertical-align: middle; }
+        .title { background-color: #1e3a8a; color: #ffffff; font-size: 14pt; font-weight: bold; text-align: center; height: 36px; }
+        .meta-label { background-color: #f1f5f9; font-weight: bold; color: #334155; border: 1px solid #cbd5e1; }
+        .meta-value { background-color: #ffffff; color: #0f172a; border: 1px solid #cbd5e1; }
+        .table-header th { background-color: #4f46e5; color: #ffffff; font-weight: bold; text-align: center; border: 1px solid #3730a3; height: 30px; }
+        .row-top td { background-color: #eef2ff; font-weight: bold; border: 1px solid #cbd5e1; }
+        .row-normal td { background-color: #ffffff; border: 1px solid #cbd5e1; }
+        .row-alt td { background-color: #f8fafc; border: 1px solid #cbd5e1; }
+        .row-total td { background-color: #e2e8f0; font-weight: bold; color: #0f172a; border-top: 2px solid #334155; border-bottom: 2px solid #334155; border-left: 1px solid #cbd5e1; border-right: 1px solid #cbd5e1; height: 28px; }
+        .center { text-align: center; }
+    </style>
+</head>
+<body>
+    <table>
+        <colgroup>
+            <col width="90">
+            <col width="320">
+            <col width="140">
+            <col width="120">
+            <col width="130">
+            <col width="140">
+        </colgroup>
+        <tr>
+            <td colspan="6" class="title">LAPORAN ANALITIK PENYERTAAN KUIZ MENGIKUT BAHAGIAN</td>
+        </tr>
+        <tr>
+            <td colspan="2" class="meta-label">Nama Program</td>
+            <td colspan="4" class="meta-value">{$programTitle}</td>
+        </tr>
+        <tr>
+            <td colspan="2" class="meta-label">Tarikh Dijana</td>
+            <td colspan="4" class="meta-value">{$generatedAt}</td>
+        </tr>
+        <tr>
+            <td colspan="2" class="meta-label">Jumlah Bahagian Terlibat</td>
+            <td colspan="4" class="meta-value">{$deptCount}</td>
+        </tr>
+        <tr>
+            <td colspan="2" class="meta-label">Jumlah Keseluruhan Penyertaan</td>
+            <td colspan="4" class="meta-value">{$totalSubs}</td>
+        </tr>
+        {$topDeptRow}
+        <tr><td colspan="6" height="16"></td></tr>
+        <tr class="table-header">
+            <th>Kedudukan</th>
+            <th style="text-align: left;">Bahagian</th>
+            <th>Jumlah Penyertaan</th>
+            <th>Peratusan (%)</th>
+            <th>Purata Markah (%)</th>
+            <th>Markah Tertinggi (%)</th>
+        </tr>
+        {$dataRows}
+        <tr class="row-total">
+            <td class="center"></td>
+            <td>JUMLAH / KESELURUHAN</td>
+            <td class="center">{$totalSubs}</td>
+            <td class="center">100.0%</td>
+            <td class="center">{$overallAvgScore}%</td>
+            <td class="center">{$overallHighScore}%</td>
+        </tr>
+    </table>
+</body>
+</html>
+HTML;
+
+    return response()->streamDownload(function () use ($html) {
+        echo $html;
+    }, $filename, [
+        'Content-Type' => 'application/vnd.ms-excel; charset=UTF-8',
+    ]);
 };
 
 // Buka dan auto-pilih top 3 pemenang mengikut submission->program_id
@@ -114,7 +284,7 @@ $saveWinners = function () {
     ];
 
     // DB Transaction ensures no duplicates and safe overwriting
-    \Illuminate\Support\Facades\DB::transaction(function () use ($positionMap) {
+    DB::transaction(function () use ($positionMap) {
 
         // 1. Delete all existing winners tied to this program's submissions first
         Winner::whereHas('submission', function ($q) {
@@ -178,7 +348,7 @@ $saveWinners = function () {
             @endif
         </div>
 
-        <div class="mb-6 flex items-center justify-between">
+        <div class="mb-6 flex flex-wrap items-center justify-between gap-3">
             <a href="{{ url()->previous() !== url()->current() ? url()->previous() : route('admin.dashboard') }}"
                class="inline-flex items-center gap-2 px-4 py-2 bg-gray-100 hover:bg-gray-200 text-gray-700 text-sm font-bold rounded-xl transition duration-200 group">
                 <svg class="w-4 h-4 transition-transform group-hover:-translate-x-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -187,24 +357,36 @@ $saveWinners = function () {
                 Kembali
             </a>
 
-            <button wire:click="openAnnounceModal"
-                    type="button"
-                    class="inline-flex items-center gap-2 px-5 py-2.5 {{ $hasAnnouncedWinners ? 'bg-emerald-600 hover:bg-emerald-700 shadow-emerald-200' : 'bg-amber-500 hover:bg-amber-600 shadow-amber-200' }} text-white text-xs font-bold rounded-2xl shadow-md transition duration-200">
-
-                @if($hasAnnouncedWinners)
-                    {{-- Ikon Pensel / Kemaskini --}}
+            <div class="flex items-center gap-2.5">
+                {{-- Butang Laporan Analitik --}}
+                <button wire:click="openAnalyticsModal"
+                        type="button"
+                        class="inline-flex items-center gap-2 px-5 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold rounded-2xl shadow-md shadow-indigo-200 transition duration-200">
                     <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/>
                     </svg>
-                    Kemaskini Pemenang
-                @else
-                    {{-- Ikon Piala / Pengumuman Baru --}}
-                    <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 24 24">
-                        <path d="M19 4h-3V3a1 1 0 0 0-1-1H9a1 1 0 0 0-1 1v1H5a2 2 0 0 0-2 2v2a4 4 0 0 0 4 4h.26A7.002 7.002 0 0 0 11 17.92V19H8a1 1 0 0 0 0 2h8a1 1 0 0 0 0-2h-3v-1.08A7.002 7.002 0 0 0 16.74 12H17a4 4 0 0 0 4-4V6a2 2 0 0 0-2-2zM5 8V6h2v4.17A2 2 0 0 1 5 8zm14 0a2 2 0 0 1-2 2.17V6h2v2z"/>
-                    </svg>
-                    Umumkan Pemenang
-                @endif
-            </button>
+                    Laporan Analitik
+                </button>
+
+                <button wire:click="openAnnounceModal"
+                        type="button"
+                        class="inline-flex items-center gap-2 px-5 py-2.5 {{ $hasAnnouncedWinners ? 'bg-emerald-600 hover:bg-emerald-700 shadow-emerald-200' : 'bg-amber-500 hover:bg-amber-600 shadow-amber-200' }} text-white text-xs font-bold rounded-2xl shadow-md transition duration-200">
+
+                    @if($hasAnnouncedWinners)
+                        {{-- Ikon Pensel / Kemaskini --}}
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
+                        </svg>
+                        Kemaskini Pemenang
+                    @else
+                        {{-- Ikon Piala / Pengumuman Baru --}}
+                        <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 24 24">
+                            <path d="M19 4h-3V3a1 1 0 0 0-1-1H9a1 1 0 0 0-1 1v1H5a2 2 0 0 0-2 2v2a4 4 0 0 0 4 4h.26A7.002 7.002 0 0 0 11 17.92V19H8a1 1 0 0 0 0 2h8a1 1 0 0 0 0-2h-3v-1.08A7.002 7.002 0 0 0 16.74 12H17a4 4 0 0 0 4-4V6a2 2 0 0 0-2-2zM5 8V6h2v4.17A2 2 0 0 1 5 8zm14 0a2 2 0 0 1-2 2.17V6h2v2z"/>
+                        </svg>
+                        Umumkan Pemenang
+                    @endif
+                </button>
+            </div>
         </div>
 
         {{-- Jadual Utama Senarai Peserta --}}
@@ -335,7 +517,7 @@ $saveWinners = function () {
 
         <div class="flex items-center justify-center min-h-screen px-4 pt-4 pb-20 text-center sm:block sm:p-0">
             <div class="fixed inset-0 transition-opacity bg-gray-900/75 backdrop-blur-xs" x-on:click="open = false"></div>
-            <span class="hidden sm:inline-block sm:align-middle sm:h-screen" aria-hidden="true">&#8203;</span>
+            <span class="hidden sm:inline-block sm:align-middle sm:h-screen" aria-hidden="true">​</span>
 
             <div class="inline-block px-4 pt-5 pb-4 overflow-hidden text-left align-bottom transition-all transform bg-white rounded-[2.5rem] shadow-2xl sm:my-8 sm:align-middle sm:max-w-4xl sm:w-full sm:p-8 border border-gray-100">
 
@@ -469,7 +651,7 @@ $saveWinners = function () {
 
         <div class="flex items-center justify-center min-h-screen px-4 pt-4 pb-20 text-center sm:block sm:p-0">
             <div class="fixed inset-0 transition-opacity bg-gray-900 bg-opacity-75" x-on:click="open = false"></div>
-            <span class="hidden sm:inline-block sm:align-middle sm:h-screen" aria-hidden="true">&#8203;</span>
+            <span class="hidden sm:inline-block sm:align-middle sm:h-screen" aria-hidden="true">​</span>
 
             <div class="inline-block px-4 pt-5 pb-4 overflow-hidden text-left align-bottom transition-all transform bg-white rounded-[2.5rem] shadow-xl sm:my-8 sm:align-middle sm:max-w-xl sm:w-full sm:p-8">
 
@@ -549,4 +731,263 @@ $saveWinners = function () {
             </div>
         </div>
     </div>
+
+    {{-- ========================================================================= --}}
+    {{-- MODAL 3: DEPARTMENT ANALYTICS REPORT MODAL                                --}}
+    {{-- ========================================================================= --}}
+    <div x-data="{ open: @entangle('showAnalyticsModal') }"
+         x-show="open"
+         x-cloak
+         class="fixed inset-0 z-50 overflow-y-auto"
+         style="display: none;">
+
+        <div class="flex items-center justify-center min-h-screen px-4 pt-4 pb-20 text-center sm:block sm:p-0">
+            <div class="fixed inset-0 transition-opacity bg-gray-900/75 backdrop-blur-xs" x-on:click="open = false"></div>
+            <span class="hidden sm:inline-block sm:align-middle sm:h-screen" aria-hidden="true">​</span>
+
+            <div class="inline-block px-4 pt-5 pb-4 overflow-hidden text-left align-bottom transition-all transform bg-white rounded-[2.5rem] shadow-2xl sm:my-8 sm:align-middle sm:max-w-3xl sm:w-full sm:p-8 border border-gray-100">
+
+                {{-- Header --}}
+                <div class="flex justify-between items-start mb-6 pb-4 border-b border-gray-100">
+                    <div class="flex items-center gap-3">
+                        <div class="p-3 bg-indigo-100 text-indigo-700 rounded-2xl">
+                            <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/>
+                            </svg>
+                        </div>
+                        <div>
+                            <span class="px-2.5 py-0.5 bg-indigo-100 text-indigo-800 text-[10px] font-black uppercase rounded-full">
+                                Laporan Analitik
+                            </span>
+                            <h3 class="text-xl font-black text-gray-900 mt-1">Penyertaan Mengikut Bahagian</h3>
+                            <p class="text-xs text-gray-400 font-medium">{{ $program->title }}</p>
+                        </div>
+                    </div>
+                    <button x-on:click="open = false" class="text-gray-400 hover:text-gray-600 p-2 rounded-xl bg-gray-50">
+                        <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
+                    </button>
+                </div>
+
+                @if(count($deptAnalytics) > 0)
+                    @php $topDept = $deptAnalytics[0]; @endphp
+
+                    {{-- Clean Print-Only Area --}}
+                    <div id="analytics-print-area" class="hidden">
+                        <h1>Laporan Analitik Penyertaan Kuiz Mengikut Bahagian</h1>
+                        <div class="subtitle">Program: {{ $program->title }}</div>
+                        <div class="summary">
+                            <div class="card">
+                                <div class="card-label">Bahagian Penyertaan Tertinggi</div>
+                                <div class="card-value">{{ $topDept['name'] }}</div>
+                                <div class="card-sub">{{ $topDept['count'] }} penyertaan ({{ $topDept['percentage'] }}%)</div>
+                            </div>
+                            <div class="card">
+                                <div class="card-label">Jumlah Keseluruhan</div>
+                                <div class="card-value">{{ $totalAnalyticsSubmissions }} penyertaan</div>
+                                <div class="card-sub">{{ count($deptAnalytics) }} Bahagian Terlibat</div>
+                            </div>
+                        </div>
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th class="text-center">Ked.</th>
+                                    <th>Bahagian</th>
+                                    <th class="text-center">Penyertaan</th>
+                                    <th class="text-center">Peratusan (%)</th>
+                                    <th class="text-center">Purata Markah</th>
+                                    <th class="text-center">Markah Tertinggi</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach($deptAnalytics as $index => $dept)
+                                    <tr class="{{ $index === 0 ? 'top-row' : '' }}">
+                                        <td class="text-center">#{{ $index + 1 }}</td>
+                                        <td>{{ $dept['name'] }}</td>
+                                        <td class="text-center">{{ $dept['count'] }}</td>
+                                        <td class="text-center">{{ $dept['percentage'] }}%</td>
+                                        <td class="text-center">{{ $dept['avg_score'] }}%</td>
+                                        <td class="text-center">{{ $dept['high_score'] }}%</td>
+                                    </tr>
+                                @endforeach
+                            </tbody>
+                        </table>
+                    </div>
+
+                    {{-- Highlight Cards --}}
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-6">
+                        <div class="sm:col-span-2 p-4 bg-gradient-to-r from-indigo-600 to-blue-600 rounded-2xl text-white shadow-md shadow-indigo-100">
+                            <p class="text-[10px] font-bold uppercase tracking-wider opacity-80">Bahagian Penyertaan Tertinggi</p>
+                            <p class="text-lg font-black mt-1 leading-tight">{{ $topDept['name'] }}</p>
+                            <p class="text-xs font-semibold opacity-90 mt-1">
+                                {{ $topDept['count'] }} penyertaan ({{ $topDept['percentage'] }}% daripada jumlah keseluruhan)
+                            </p>
+                        </div>
+                        <div class="p-4 bg-gray-50 border border-gray-100 rounded-2xl flex flex-col justify-center text-center">
+                            <p class="text-[10px] font-black uppercase text-gray-400 tracking-wider">Jumlah Keseluruhan</p>
+                            <p class="text-3xl font-black text-gray-900 mt-1">{{ $totalAnalyticsSubmissions }}</p>
+                            <p class="text-[10px] font-bold text-gray-500">{{ count($deptAnalytics) }} Bahagian Terlibat</p>
+                        </div>
+                    </div>
+
+                    {{-- Ranked Breakdown List --}}
+                    <div class="border border-gray-100 rounded-2xl overflow-hidden max-h-[45vh] overflow-y-auto">
+                        <table class="w-full text-left text-xs">
+                            <thead class="bg-gray-50 sticky top-0 border-b border-gray-100 text-gray-400 font-black uppercase text-[10px]">
+                                <tr>
+                                    <th class="p-3 text-center w-12">Ked.</th>
+                                    <th class="p-3">Bahagian</th>
+                                    <th class="p-3 text-center">Penyertaan</th>
+                                    <th class="p-3 text-center">Purata Markah</th>
+                                    <th class="p-3 text-center">Tertinggi</th>
+                                </tr>
+                            </thead>
+                            <tbody class="divide-y divide-gray-100 font-medium">
+                                @foreach($deptAnalytics as $index => $dept)
+                                    <tr class="{{ $index === 0 ? 'bg-indigo-50/40' : 'hover:bg-gray-50/60' }}">
+                                        <td class="p-3 text-center font-black {{ $index === 0 ? 'text-indigo-600' : 'text-gray-400' }}">
+                                            #{{ $index + 1 }}
+                                        </td>
+                                        <td class="p-3">
+                                            <div class="flex items-center justify-between gap-2 mb-1">
+                                                <span class="font-bold text-gray-900">{{ $dept['name'] }}</span>
+                                                <span class="text-[10px] font-bold text-indigo-600">{{ $dept['percentage'] }}%</span>
+                                            </div>
+                                            <div class="w-full bg-gray-100 rounded-full h-1.5 overflow-hidden">
+                                                <div class="{{ $index === 0 ? 'bg-indigo-600' : 'bg-blue-400' }} h-1.5 rounded-full transition-all duration-500"
+                                                     style="width: {{ $dept['percentage'] }}%"></div>
+                                            </div>
+                                        </td>
+                                        <td class="p-3 text-center">
+                                            <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-black {{ $index === 0 ? 'bg-indigo-100 text-indigo-700' : 'bg-gray-100 text-gray-700' }}">
+                                                {{ $dept['count'] }}
+                                            </span>
+                                        </td>
+                                        <td class="p-3 text-center font-bold text-gray-700">
+                                            {{ $dept['avg_score'] }}%
+                                        </td>
+                                        <td class="p-3 text-center font-bold text-emerald-600">
+                                            {{ $dept['high_score'] }}%
+                                        </td>
+                                    </tr>
+                                @endforeach
+                            </tbody>
+                        </table>
+                    </div>
+                @else
+                    <div class="py-12 text-center bg-gray-50 rounded-2xl border border-dashed border-gray-200">
+                        <p class="text-gray-400 font-bold uppercase tracking-widest text-xs">Tiada data penyertaan untuk dijana</p>
+                    </div>
+                @endif
+
+                {{-- Footer with Print & Export Excel --}}
+                <div class="mt-6 flex flex-wrap items-center justify-between gap-2 pt-4 border-t border-gray-100">
+                    <div class="flex items-center gap-2">
+                        @if(count($deptAnalytics) > 0)
+                            <button onclick="window.print()"
+                                    type="button"
+                                    class="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-gray-900 hover:bg-gray-800 text-white text-xs font-bold transition shadow-sm">
+                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"/>
+                                </svg>
+                                Cetak
+                            </button>
+
+                            <button wire:click="exportAnalyticsCsv"
+                                    type="button"
+                                    class="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition shadow-sm">
+                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
+                                </svg>
+                                Eksport Excel (CSV)
+                            </button>
+                        @endif
+                    </div>
+
+                    <button x-on:click="open = false" type="button" class="px-6 py-2.5 rounded-xl bg-gray-100 hover:bg-gray-200 text-gray-700 text-xs font-bold transition">
+                        Tutup
+                    </button>
+                </div>
+
+            </div>
+        </div>
+    </div>
+
+    <style>
+        @media print {
+            body * {
+                visibility: hidden;
+            }
+            #analytics-print-area,
+            #analytics-print-area * {
+                visibility: visible;
+            }
+            #analytics-print-area {
+                display: block !important;
+                position: fixed;
+                left: 0;
+                top: 0;
+                width: 100%;
+                padding: 24px;
+                background: #fff;
+            }
+            #analytics-print-area h1 {
+                font-size: 20px;
+                font-weight: 800;
+                margin-bottom: 4px;
+            }
+            #analytics-print-area .subtitle {
+                font-size: 12px;
+                color: #4b5563;
+                margin-bottom: 20px;
+            }
+            #analytics-print-area .summary {
+                display: flex;
+                gap: 16px;
+                margin-bottom: 20px;
+            }
+            #analytics-print-area .card {
+                border: 1px solid #d1d5db;
+                border-radius: 8px;
+                padding: 12px 16px;
+                flex: 1;
+            }
+            #analytics-print-area .card-label {
+                font-size: 10px;
+                text-transform: uppercase;
+                color: #6b7280;
+                font-weight: 700;
+            }
+            #analytics-print-area .card-value {
+                font-size: 18px;
+                font-weight: 800;
+                margin-top: 4px;
+            }
+            #analytics-print-area .card-sub {
+                font-size: 12px;
+                color: #374151;
+            }
+            #analytics-print-area table {
+                width: 100%;
+                border-collapse: collapse;
+                font-size: 12px;
+            }
+            #analytics-print-area th,
+            #analytics-print-area td {
+                border: 1px solid #d1d5db;
+                padding: 8px 10px;
+            }
+            #analytics-print-area th {
+                background: #f3f4f6 !important;
+                font-size: 10px;
+                text-transform: uppercase;
+            }
+            #analytics-print-area .text-center {
+                text-align: center;
+            }
+            #analytics-print-area .top-row {
+                background: #eef2ff !important;
+                font-weight: 700;
+            }
+        }
+    </style>
 </div>

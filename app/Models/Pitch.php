@@ -25,4 +25,9 @@ class Pitch extends Model
     {
         return $this->hasMany(Vote::class);
     }
+
+    public function comments()
+    {
+        return $this->hasMany(PitchComment::class)->latest();
+    }
 }
