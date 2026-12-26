@@ -21,11 +21,14 @@ state([
     'search' => '',
     'selectedCompetition' => '',
     'selectedYear' => '',
+    'selectedPortfolio' => '',
     'department_id' => '',
     'project_name' => '',
     'group_name' => '',
     'description' => '',
     'track' => '',
+    'portfolio' => '',
+    'year' => '',
     'currentImage' => '',
     'video_link' => '',
     'selected_comps' => [],
@@ -35,6 +38,12 @@ state([
     'image_slot_0' => null,
     'image_slot_1' => null,
     'image_slot_2' => null,
+]);
+
+$portfolioOptions = computed(fn () => [
+    'proses_operasi'    => 'Inovasi Proses dan Operasi',
+    'penyampaian'       => 'Inovasi Penyampaian Perkhidmatan',
+    'kerjasama_terbuka' => 'Inovasi Kerjasama dan Terbuka',
 ]);
 
 $removeImageSlot = function ($index) {
@@ -50,6 +59,8 @@ $edit = function (Archive $archive) {
     $this->group_name = $archive->group_name;
     $this->description = $archive->description;
     $this->track = $archive->track;
+    $this->portfolio = $archive->portfolio ?? '';
+    $this->year = $archive->year ?? '';
     $this->currentImage = $archive->thumbnail ?? '';
     $this->video_link = $archive->video_link;
     $this->image = null;
@@ -79,14 +90,15 @@ with([
           ->when($this->search, function ($query) {
               $query->where('project_name', 'like', '%' . $this->search . '%');
           })
-          ->when($this->selectedCompetition || $this->selectedYear, function ($query) {
+          ->when($this->selectedPortfolio, function ($query) {
+              $query->where('portfolio', $this->selectedPortfolio);
+          })
+          ->when($this->selectedYear, function ($query) {
+              $query->where('year', $this->selectedYear);
+          })
+          ->when($this->selectedCompetition, function ($query) {
               $query->whereHas('competitions', function ($q) {
-                  $q->when($this->selectedCompetition, function ($pivotQuery) {
-                      $pivotQuery->where('archive_competition.competition_id', $this->selectedCompetition);
-                  })
-                  ->when($this->selectedYear, function ($pivotQuery) {
-                      $pivotQuery->where('archive_competition.year', $this->selectedYear);
-                  });
+                  $q->where('archive_competition.competition_id', $this->selectedCompetition);
               });
           })
           ->paginate(12),
@@ -101,6 +113,8 @@ $save = function () {
         'project_name'   => 'required',
         'group_name'     => 'required',
         'selected_comps' => 'required|array|min:1',
+        'portfolio'      => 'nullable|in:proses_operasi,penyampaian,kerjasama_terbuka',
+        'year'           => 'nullable|integer|min:2000|max:' . (date('Y') + 1),
     ];
 
     if ($this->image && !is_string($this->image)) {
@@ -125,6 +139,8 @@ $save = function () {
         'group_name'    => $this->group_name,
         'description'   => $this->description,
         'track'         => $this->track,
+        'portfolio'     => $this->portfolio ?: null,
+        'year'          => $this->year ?: null,
         'video_link'    => $this->video_link,
     ];
 
@@ -218,6 +234,7 @@ $exportExcel = function () {
         'search'              => $this->search,
         'selectedCompetition' => $this->selectedCompetition,
         'selectedYear'        => $this->selectedYear,
+        'selectedPortfolio'   => $this->selectedPortfolio,
     ];
 
     $fileName = 'archive_projects_' . now()->format('Ymd_His') . '.xlsx';
@@ -252,7 +269,7 @@ $exportExcel = function () {
     </div>
 
     <div class="flex flex-wrap items-center gap-3 mb-8">
-        <div class="relative group w-80">
+        <div class="relative group w-72">
             <input
                 type="text"
                 wire:model.live.debounce.300ms="search"
@@ -264,6 +281,18 @@ $exportExcel = function () {
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M21 21l-5.197-5.197m0 0A7.5 7.5 0 105.196 5.196a7.5 7.5 0 0010.607 10.607z"></path>
                 </svg>
             </div>
+        </div>
+
+        <div class="relative group w-56">
+            <select
+                wire:model.live="selectedPortfolio"
+                class="w-full pl-4 pr-10 py-2.5 bg-white border border-slate-200 rounded-xl shadow-sm outline-none transition-all duration-300 focus:border-indigo-400 focus:ring-4 focus:ring-indigo-500/10 text-slate-600 text-sm appearance-none cursor-pointer"
+            >
+                <option value="">Semua Portfolio</option>
+                @foreach($this->portfolioOptions as $value => $label)
+                    <option value="{{ $value }}">{{ $label }}</option>
+                @endforeach
+            </select>
         </div>
 
         <div class="relative group w-48">
@@ -350,6 +379,21 @@ $exportExcel = function () {
                             <div class="font-bold text-gray-900 transition tracking-tight leading-tight">
                                 {{ $archive->project_name }}
                             </div>
+
+                            @if($archive->portfolio || $archive->year)
+                                <div class="flex flex-wrap items-center gap-1.5 mt-1">
+                                    @if($archive->portfolio)
+                                        <span class="inline-flex w-fit items-center text-[9px] font-black uppercase tracking-wider px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-600 border border-indigo-100">
+                                            {{ $this->portfolioOptions[$archive->portfolio] ?? $archive->portfolio }}
+                                        </span>
+                                    @endif
+                                    @if($archive->year)
+                                        <span class="inline-flex w-fit items-center text-[9px] font-black uppercase tracking-wider px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 border border-slate-200">
+                                            {{ $archive->year }}
+                                        </span>
+                                    @endif
+                                </div>
+                            @endif
 
                             @if($archive->description)
                             <p class="text-[11px] text-gray-500 font-medium leading-relaxed mt-1 line-clamp-2">
@@ -483,10 +527,30 @@ $exportExcel = function () {
                     </div>
                 </div>
 
-                <div>
-                    <label class="block text-[10px] font-black text-gray-400 uppercase tracking-widest mb-2">Trek</label>
-                    <input type="text" wire:model="track" placeholder="cth: Keselamatan"
-                        class="w-full rounded-2xl border-gray-100 bg-gray-50 focus:border-blue-500 focus:ring-blue-500 p-4 font-bold text-gray-900">
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+                    <div>
+                        <label class="block text-[10px] font-black text-gray-400 uppercase tracking-widest mb-2">Trek</label>
+                        <input type="text" wire:model="track" placeholder="cth: Keselamatan"
+                            class="w-full rounded-2xl border-gray-100 bg-gray-50 focus:border-blue-500 focus:ring-blue-500 p-4 font-bold text-gray-900">
+                    </div>
+                    <div>
+                        <label class="block text-[10px] font-black text-gray-400 uppercase tracking-widest mb-2">Portfolio (Pilihan)</label>
+                        <select wire:model="portfolio" class="w-full rounded-2xl border-gray-100 bg-gray-50 focus:border-blue-500 focus:ring-blue-500 p-4 font-bold text-gray-700">
+                            <option value="">-- Pilih Portfolio --</option>
+                            @foreach($this->portfolioOptions as $value => $label)
+                                <option value="{{ $value }}">{{ $label }}</option>
+                            @endforeach
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-[10px] font-black text-gray-400 uppercase tracking-widest mb-2">Tahun (Pilihan)</label>
+                        <select wire:model="year" class="w-full rounded-2xl border-gray-100 bg-gray-50 focus:border-blue-500 focus:ring-blue-500 p-4 font-bold text-gray-700">
+                            <option value="">-- Pilih Tahun --</option>
+                            @foreach($this->years as $y)
+                                <option value="{{ $y }}">{{ $y }}</option>
+                            @endforeach
+                        </select>
+                    </div>
                 </div>
 
                 <div>
@@ -716,9 +780,21 @@ $exportExcel = function () {
                     <h2 class="text-3xl font-black text-slate-900 leading-tight">
                         {{ $viewingArchive->project_name }}
                     </h2>
-                    <span class="text-[10px] font-bold bg-amber-50 text-amber-700 px-2 py-0.5 rounded border border-amber-100 uppercase">
-                        TREK {{ $viewingArchive->track }}
-                    </span>
+                    <div class="flex flex-wrap items-center gap-2 mt-2">
+                        <span class="text-[10px] font-bold bg-amber-50 text-amber-700 px-2 py-0.5 rounded border border-amber-100 uppercase">
+                            TREK {{ $viewingArchive->track }}
+                        </span>
+                        @if($viewingArchive->portfolio)
+                            <span class="text-[10px] font-bold bg-indigo-50 text-indigo-700 px-2 py-0.5 rounded border border-indigo-100 uppercase">
+                                {{ $this->portfolioOptions[$viewingArchive->portfolio] ?? $viewingArchive->portfolio }}
+                            </span>
+                        @endif
+                        @if($viewingArchive->year)
+                            <span class="text-[10px] font-bold bg-slate-100 text-slate-700 px-2 py-0.5 rounded border border-slate-200 uppercase">
+                                TAHUN {{ $viewingArchive->year }}
+                            </span>
+                        @endif
+                    </div>
                 </div>
 
                 <div class="mb-10 text-slate-600 leading-relaxed">

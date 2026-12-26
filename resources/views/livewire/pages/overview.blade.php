@@ -205,7 +205,7 @@ $toggle = function ($index) {
             <div class="mb-20">
                 <div class="text-center mb-12">
                     <h2 class="text-3xl font-black text-[#002966] uppercase tracking-tighter">Tujuan</h2>
-                    <p class="text-gray-500 mt-2 italic font-medium">"{{ $competition->objectives['main'] ?? 'Meningkatkan mutu penyampaian perkhidmatan kerajaan.' }}"</p>
+                    <p class="text-gray-500 mt-2 italic font-medium"></p>
                 </div>
 
                 <div class="flex flex-wrap justify-center gap-6 text-center">
@@ -313,18 +313,18 @@ $toggle = function ($index) {
                 <div class="order-2 md:order-1 flex flex-col items-center">
                     <div class="text-4xl mb-4">🥈</div>
                     <div class="w-full bg-gray-50 rounded-t-[3rem] p-8 border border-gray-200 border-b-0 text-center">
-                        <h3 class="font-black text-gray-500 text-xs uppercase mb-2">Naib Johan</h3>
-                        <p class="text-3xl font-black text-gray-800">{{ $competition->prizes['naib_johan'] }}</p>
-                        <p class="text-[10px] text-white-100 mt-4 font-bold uppercase tracking-widest">Sijil Penghargaan & Penyertaan</p>
+                        <h3 class="font-black text-gray-500 text-xs uppercase mb-2">Tempat Kedua</h3>
+                        <p class="text-3xl font-black text-gray-800">RM {{ $competition->prizes['naib_johan'] }}</p>
+                        <p class="text-[10px] text-white-100 mt-4 font-bold uppercase tracking-widest">Tunai & Sijil</p>
                     </div>
                 </div>
 
                 <div class="order-1 md:order-2 flex flex-col items-center">
                     <div class="text-6xl mb-4 animate-bounce">🥇</div>
                     <div class="w-full bg-gradient-to-b from-amber-400 to-amber-600 rounded-t-[3rem] p-10 text-center shadow-2xl">
-                        <h3 class="font-black text-amber-950 text-xs uppercase mb-2">Johan Keseluruhan</h3>
+                        <h3 class="font-black text-amber-950 text-xs uppercase mb-2">Tempat Pertama</h3>
                         <p class="text-4xl font-black text-white">RM {{ $competition->prizes['johan'] }}</p>
-                        <p class="text-[10px] text-amber-100 mt-4 font-bold uppercase tracking-widest">Piala Pusingan & Iringan</p>
+                        <p class="text-[10px] text-amber-100 mt-4 font-bold uppercase tracking-widest">Tunai, Piala & Sijil</p>
                     </div>
                 </div>
 
@@ -333,7 +333,7 @@ $toggle = function ($index) {
                     <div class="w-full bg-gray-50 rounded-t-[3rem] p-8 border border-gray-200 border-b-0 text-center">
                         <h3 class="font-black text-gray-500 text-xs uppercase mb-2">Tempat Ketiga</h3>
                         <p class="text-3xl font-black text-gray-800">RM {{ $competition->prizes['ketiga'] }}</p>
-                        <p class="text-[10px] text-white-100 mt-4 font-bold uppercase tracking-widest">Sijil Penghargaan & Penyertaan</p>
+                        <p class="text-[10px] text-white-100 mt-4 font-bold uppercase tracking-widest">Tunai & Sijil</p>
                     </div>
                 </div>
             </div>

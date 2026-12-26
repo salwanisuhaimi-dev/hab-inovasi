@@ -144,25 +144,24 @@ mount(function () {
 
     if ($data) {
         $this->activeQuestion = [
-            'id'       => $data->id,
-            'text'     => $data->question,
-            'options'  => [
+            'id'      => $data->id,
+            'text'    => $data->question,
+            'options' => [
                 'A' => $data->option_a,
                 'B' => $data->option_b,
                 'C' => $data->option_c,
                 'D' => $data->option_d,
             ],
-            'answer'   => $data->correct_answer,
-            'extras'   => $data->extras,
+            'answer'  => strtoupper(trim($data->correct_answer)),
+            'extras'  => $data->extras,
         ];
     }
 });
 
 $checkAnswer = function ($key) {
-    if ($this->userAnswer === null) {
-        $this->userAnswer = $key;
-        $lowercaseKey = strtolower($key);
-        $this->isCorrect = ($lowercaseKey === $this->activeQuestion['answer']);
+    if ($this->userAnswer === null && $this->activeQuestion) {
+        $this->userAnswer = strtoupper(trim($key));
+        $this->isCorrect = ($this->userAnswer === $this->activeQuestion['answer']);
     }
 };
 
@@ -321,7 +320,7 @@ $viewWinners = function ($programId) use ($loadProgramWinners) {
 
 
 
-        <section class="relative mx-auto max-w-7xl px-6" style="margin-top: -100px; z-index: 30;">
+        <section class="relative mx-auto max-w-7xl px-6" style="margin-top: -60px; z-index: 30;">
             <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
                 <a href="{{ route('archive') }}" wire:navigate class="flex group">
                     <div class="bg-white p-8 rounded-[2rem] shadow-xl shadow-gray-200/50 border border-gray-50 hover:bg-blue-600 transition-all duration-500 transform hover:-translate-y-2 h-full">
@@ -331,7 +330,7 @@ $viewWinners = function ($programId) use ($loadProgramWinners) {
                             </svg>
                         </div>
                         <h3 class="text-xl font-bold text-gray-900 group-hover:text-white mb-2">Arkib Inovasi</h3>
-                        <p class="text-gray-500 group-hover:text-blue-100 text-sm leading-relaxed">Himpunan projek-projek inovasi warga JPA yang telah dipertandingkan.</p>
+                        <p class="text-gray-500 group-hover:text-blue-100 text-sm leading-relaxed">Himpunan idea dan inovasi warga JPA untuk diterokai, dicontohi dan dijadikan inspirasi.</p>
                     </div>
                 </a>
                 <a href="{{ route('coff-b') }}" wire:navigate class="flex group">
@@ -345,7 +344,7 @@ $viewWinners = function ($programId) use ($loadProgramWinners) {
                             </svg>
                         </div>
                         <h3 class="text-xl font-bold text-gray-900 group-hover:text-white mb-2">Coffee Break (Coff-B)</h3>
-                        <p class="text-gray-500 group-hover:text-orange-100 text-sm leading-relaxed">Ruang santai bagi menggalakkan percambahan idea baharu melalui interaksi antara warga & pihak pengurusan.</p>
+                        <p class="text-gray-500 group-hover:text-orange-100 text-sm leading-relaxed">Santai seketika, bertukar pandangan dan cetuskan idea baharu! Ruang untuk perkongsian inspirasi dan percambahan idea bersama warga JPA.</p>
                     </div>
                 </a>
 
@@ -355,7 +354,7 @@ $viewWinners = function ($programId) use ($loadProgramWinners) {
                              <svg class="w-7 h-7 text-purple-600 group-hover:text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.364-6.364l-.707-.707M6.343 17.657l-.707.707m12.728 0l-.707-.707M12 21V3"></path></svg>
                          </div>
                          <h3 class="text-xl font-bold text-gray-900 group-hover:text-white mb-2">Kuiz Inovasi</h3>
-                         <p class="text-gray-500 group-hover:text-purple-100 text-sm leading-relaxed">Uji tahap pengetahuan anda mengenai teknologi terkini.</p>
+                         <p class="text-gray-500 group-hover:text-purple-100 text-sm leading-relaxed">Sejauh mana minda inovatif anda? Uji pengetahuan, cabar minda dan terokai dunia inovasi dengan cara yang menyeronokkan!</p>
                     </div>
                 </a>
 
@@ -365,7 +364,7 @@ $viewWinners = function ($programId) use ($loadProgramWinners) {
                             <svg class="w-7 h-7 text-green-600 group-hover:text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"></path></svg>
                         </div>
                         <h3 class="text-xl font-bold text-gray-900 group-hover:text-white mb-2">Penyertaan Pertandingan</h3>
-                        <p class="text-gray-500 group-hover:text-green-100 text-sm leading-relaxed">Sertai komuniti dengan menghantar inovasi anda sendiri.</p>
+                        <p class="text-gray-500 group-hover:text-green-100 text-sm leading-relaxed">Ada idea atau inovasi yang membanggakan? Inilah peluang untuk mengetengahkan kreativiti dan berkongsi pencapaian!</p>
                     </div>
                 </a>
             </div>
@@ -624,7 +623,9 @@ $viewWinners = function ($programId) use ($loadProgramWinners) {
                         </div>
 
                         <h3 class="text-xl font-extrabold text-gray-900 mb-4 leading-tight group-hover:text-orange-600 transition line-clamp-2">
-                            {{ $program->title }}
+                            <a href="{{ route('program.agenda', $program) }}" class="hover:underline focus:outline-none">
+                                {{ $program->title }}
+                            </a>
                         </h3>
                         <p class="text-gray-500 text-sm line-clamp-2 leading-relaxed mb-8">{{ $program->description }}</p>
 
@@ -785,9 +786,9 @@ $viewWinners = function ($programId) use ($loadProgramWinners) {
                     <div class="lg:col-span-5 flex flex-col gap-8">
                         <div>
                             <h2 class="text-4xl md:text-5xl font-black tracking-tight leading-[1.08] mb-4 text-gray-900">
-                                Suara Anda<br>
+                                Kongsikan<br>
                                 <span class="text-transparent bg-clip-text bg-gradient-to-r from-blue-600 to-indigo-600">
-                                    Inspirasi Langkah Kami
+                                    Pandangan Anda
                                 </span>
                             </h2>
                             <p class="text-gray-600 text-sm md:text-base leading-relaxed max-w-md">
@@ -978,120 +979,150 @@ $viewWinners = function ($programId) use ($loadProgramWinners) {
     <x-footer />
 </div>
 
-    <div x-data="{ open: false }"
-            x-init="const lastSeen = localStorage.getItem('promoLastSeen');
-                    const now = Date.now();
-                    const oneDay = 24 * 60 * 60 * 1000;
+<div
+    wire:ignore
+    x-data="{
+        open: false,
+        userAnswer: null,
+        correctAnswer: @js($activeQuestion['answer'] ?? ''),
+        options: @js($activeQuestion['options'] ?? []),
+        extras: @js($activeQuestion['extras'] ?? ''),
+        init() {
+            const lastSeen = Number(localStorage.getItem('promoLastSeen') || 0);
+            const now = Date.now();
+            const oneDay = 24 * 60 * 60 * 1000;
 
-                    if (!lastSeen || (now - lastSeen) > oneDay) {
-                        setTimeout(() => open = true, 800);
-                        localStorage.setItem('promoLastSeen', now);
-                    }"
-            class="relative">
+            if (!lastSeen || (now - lastSeen) >= oneDay) {
+                setTimeout(() => {
+                    this.open = true;
+                    localStorage.setItem('promoLastSeen', String(now));
+                }, 800);
+            }
+        },
+        selectAnswer(key) {
+            if (this.userAnswer !== null) return;
+            this.userAnswer = key;
+        },
+        get isCorrect() {
+            return this.userAnswer === this.correctAnswer;
+        }
+    }"
+    class="relative">
+
+    <div x-show="open"
+         x-cloak
+         class="fixed inset-0 z-[100] flex items-center justify-center p-6">
+
+        {{-- Backdrop --}}
         <div x-show="open"
-            class="fixed inset-0 z-[100] flex items-center justify-center p-6">
-            <div x-show="open"
-                x-transition:enter="transition ease-out duration-500"
-                x-transition:enter-start="opacity-0"
-                x-transition:enter-end="opacity-100"
-                x-transition:leave="transition ease-in duration-300"
-                class="absolute inset-0 bg-slate-900/10 backdrop-blur-[2px]"></div>
+             x-transition:enter="transition ease-out duration-500"
+             x-transition:enter-start="opacity-0"
+             x-transition:enter-end="opacity-100"
+             x-transition:leave="transition ease-in duration-300"
+             class="absolute inset-0 bg-slate-900/10 backdrop-blur-[2px]"></div>
 
-                <div x-show="open"
-                    x-transition:enter="transition cubic-bezier(0.175, 0.885, 0.32, 1.275) duration-600"
-                    x-transition:enter-start="opacity-0 scale-50 rotate-[-5deg]"
-                    x-transition:enter-end="opacity-100 scale-100 rotate-0"
-                    x-transition:leave="transition ease-in duration-200"
-                    x-transition:leave-start="opacity-100 scale-100"
-                    x-transition:leave-end="opacity-0 scale-90"
-                    class="relative bg-white/95 backdrop-blur-2xl w-full max-w-2xl rounded-[3.5rem] shadow-[0_50px_100px_-20px_rgba(0,0,0,0.2)] border border-white p-12 text-center">
+        {{-- Modal Card --}}
+        <div x-show="open"
+             x-transition:enter="transition cubic-bezier(0.175, 0.885, 0.32, 1.275) duration-600"
+             x-transition:enter-start="opacity-0 scale-50 rotate-[-5deg]"
+             x-transition:enter-end="opacity-100 scale-100 rotate-0"
+             x-transition:leave="transition ease-in duration-200"
+             x-transition:leave-start="opacity-100 scale-100"
+             x-transition:leave-end="opacity-0 scale-90"
+             class="relative bg-white/95 backdrop-blur-2xl w-full max-w-2xl rounded-[3.5rem] shadow-[0_50px_100px_-20px_rgba(0,0,0,0.2)] border border-white p-12 text-center">
 
-                    <div class="flex items-center justify-center gap-6 mb-8">
-                        <div class="w-16 h-16 bg-blue-600 rounded-[1.5rem] flex items-center justify-center shadow-lg shadow-blue-200 shrink-0">
-                            <span class="text-3xl animate-bounce">⚡</span>
-                        </div>
-
-                        <h3 class="text-3xl font-black text-gray-900 tracking-wider text-left leading-tight">
-                            KUIZ KILAT INOVASI
-                        </h3>
-                    </div >
-                    <div class="max-h-[60vh] overflow-y-auto pr-2 custom-scrollbar">
-                    @if($activeQuestion)
-                        <div class="bg-gray-50/80 rounded-[2rem] p-8 mb-6 border border-gray-100 shadow-inner min-h-[100px] flex items-center justify-center">
-                            <p class="text-gray-800 font-bold text-lg leading-snug">
-                                {{ $activeQuestion['text'] }}
-                            </p>
-                        </div>
-
-                        <div class="grid grid-cols-2 gap-4 mb-8 text-left">
-                            @foreach($activeQuestion['options'] as $key => $value)
-                                <button wire:click="checkAnswer('{{ $key }}')"
-                                    @disabled($userAnswer !== null)
-                                    class="group w-full py-4 px-6 rounded-2xl font-bold text-sm transition-all duration-300 border-2 flex items-center
-                                    {{ $userAnswer === $key
-                                    ? ($isCorrect ? 'bg-green-600 border-green-600 text-white shadow-lg shadow-green-200' : 'bg-red-600 border-red-600 text-white shadow-lg shadow-red-200')
-                                    : 'bg-white border-gray-100 text-gray-700 hover:border-blue-400 hover:bg-blue-50 active:scale-95' }}">
-
-                                    <span class="w-8 h-8 rounded-lg flex items-center justify-center mr-4 shrink-0
-                                        {{ $userAnswer === $key ? 'bg-white/20 text-white' : 'bg-gray-100 text-gray-500 group-hover:bg-blue-100 group-hover:text-blue-600 font-black' }}">
-                                        {{ $key }}
-                                    </span>
-
-                                    <span class="leading-tight">{{ $value }}</span>
-                                </button>
-                            @endforeach
-                        </div>
-
-                        <div class="min-h-[60px]">
-                            @if($userAnswer !== null)
-                                <div class="animate-bounce mb-6">
-                                    <p class="text-sm font-black {{ $isCorrect ? 'text-green-600' : 'text-red-600' }} uppercase tracking-widest">
-                                        {{ $isCorrect ? 'Tahniah! Jawapan Anda Tepat ✨' : 'Alamak! Cuba lagi nanti 💡' }}
-                                    </p>
-                                </div>
-
-                                @if($isCorrect && !empty($activeQuestion['extras']))
-                                    <div x-transition:enter="transition ease-out duration-500"
-                                        x-transition:enter-start="opacity-0 translate-y-4"
-                                        x-transition:enter-end="opacity-100 translate-y-0"
-                                        class="bg-blue-50/50 rounded-3xl p-6 mb-6 border border-blue-100 text-left relative overflow-hidden">
-                                        <div class="absolute -right-2 -top-2 text-blue-100/50 text-4xl select-none">💡</div>
-                                        <div class="relative z-10">
-                                            <h4 class="text-[10px] font-black text-blue-500 uppercase tracking-[0.2em] mb-2">Fakta Menarik</h4>
-                                            <p class="text-gray-700 text-sm leading-relaxed font-medium">
-                                                {{ $activeQuestion['extras'] }}
-                                            </p>
-                                        </div>
-                                    </div>
-                                @endif
-                                </div>
-                                <button x-on:click="open = false"
-                                    class="inline-flex items-center gap-3 px-6 py-2.5 bg-gray-900 text-white rounded-full text-[10px] font-black uppercase tracking-[0.2em] hover:bg-emerald-600 hover:shadow-lg hover:shadow-emerald-200 transition-all duration-300 active:translate-y-0.5">
-                                    <span>Langkau ke Laman Utama</span>
-                                    <div class="w-5 h-5 bg-white/20 rounded-full flex items-center justify-center group-hover:rotate-45 transition-transform">
-                                        <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="3" d="M17 8l4 4m0 0l-4 4m4-4H3"></path>
-                                        </svg>
-                                    </div>
-                                </button>
-                            @else
-                                <button x-on:click="open = false"
-                                    class="inline-flex items-center gap-3 px-6 py-2.5 bg-gray-900 text-white rounded-full text-[10px] font-black uppercase tracking-[0.2em] hover:bg-emerald-600 hover:shadow-lg hover:shadow-emerald-200 transition-all duration-300 active:translate-y-0.5">
-                                    <span>Langkau ke Laman Utama</span>
-                                    <div class="w-5 h-5 bg-white/20 rounded-full flex items-center justify-center group-hover:rotate-45 transition-transform">
-                                        <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="3" d="M17 8l4 4m0 0l-4 4m4-4H3"></path>
-                                        </svg>
-                                    </div>
-                                </button>
-                            @endif
-                        </div>
-                    @else
-                        <div class="py-10 text-gray-400 italic text-sm">Sedang menyediakan soalan...</div>
-                    @endif
+            {{-- Header --}}
+            <div class="flex items-center justify-center gap-6 mb-8">
+                <div class="w-16 h-16 bg-blue-600 rounded-[1.5rem] flex items-center justify-center shadow-lg shadow-blue-200 shrink-0">
+                    <span class="text-3xl animate-bounce">⚡</span>
                 </div>
+
+                <h3 class="text-3xl font-black text-gray-900 tracking-wider text-left leading-tight">
+                    KUIZ KILAT INOVASI
+                </h3>
+            </div>
+
+            {{-- Body --}}
+            <div class="max-h-[60vh] overflow-y-auto pr-2 custom-scrollbar">
+                @if($activeQuestion)
+                    <div class="bg-gray-50/80 rounded-[2rem] p-8 mb-6 border border-gray-100 shadow-inner min-h-[100px] flex items-center justify-center">
+                        <p class="text-gray-800 font-bold text-lg leading-snug">
+                            {{ $activeQuestion['text'] }}
+                        </p>
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-4 mb-8 text-left">
+                        @foreach($activeQuestion['options'] as $key => $value)
+                            <button
+                                type="button"
+                                x-on:click="selectAnswer('{{ $key }}')"
+                                x-bind:disabled="userAnswer !== null"
+                                x-bind:class="{
+                                    'bg-white border-gray-100 text-gray-700 hover:border-blue-400 hover:bg-blue-50 active:scale-95': userAnswer === null,
+                                    'bg-green-600 border-green-600 text-white shadow-lg shadow-green-200': userAnswer !== null && correctAnswer === '{{ $key }}',
+                                    'bg-red-600 border-red-600 text-white shadow-lg shadow-red-200': userAnswer === '{{ $key }}' && correctAnswer !== '{{ $key }}',
+                                    'bg-gray-50 border-gray-100 text-gray-400 opacity-60': userAnswer !== null && userAnswer !== '{{ $key }}' && correctAnswer !== '{{ $key }}'
+                                }"
+                                class="group w-full py-4 px-6 rounded-2xl font-bold text-sm transition-all duration-300 border-2 flex items-center">
+
+                                <span
+                                    x-bind:class="{
+                                        'bg-gray-100 text-gray-500 group-hover:bg-blue-100 group-hover:text-blue-600': userAnswer === null,
+                                        'bg-white/20 text-white': userAnswer !== null && (correctAnswer === '{{ $key }}' || userAnswer === '{{ $key }}'),
+                                        'bg-gray-200 text-gray-400': userAnswer !== null && userAnswer !== '{{ $key }}' && correctAnswer !== '{{ $key }}'
+                                    }"
+                                    class="w-8 h-8 rounded-lg flex items-center justify-center mr-4 shrink-0 font-black">
+                                    {{ $key }}
+                                </span>
+
+                                <span class="leading-tight">{{ $value }}</span>
+                            </button>
+                        @endforeach
+                    </div>
+
+                    <div class="min-h-[60px]">
+                        <div x-show="userAnswer !== null" x-cloak>
+                            <div class="mb-6">
+                                <p x-show="isCorrect" class="text-sm font-black text-green-600 uppercase tracking-widest mb-2">
+                                    Tahniah! Jawapan Anda Tepat ✨
+                                </p>
+                                <p x-show="!isCorrect" class="text-sm font-black text-red-600 uppercase tracking-widest mb-2">
+                                    Alamak! Jawapan kurang tepat 💡
+                                </p>
+                                <p x-show="!isCorrect" class="text-sm font-bold text-gray-700">
+                                    Jawapan yang betul:
+                                    <span class="text-green-600 font-black" x-text="correctAnswer + ' - ' + (options[correctAnswer] || '')"></span>
+                                </p>
+                            </div>
+
+                            <div x-show="extras" class="bg-blue-50/50 rounded-3xl p-6 mb-6 border border-blue-100 text-left relative overflow-hidden">
+                                <div class="absolute -right-2 -top-2 text-blue-100/50 text-4xl select-none">💡</div>
+                                <div class="relative z-10">
+                                    <h4 class="text-[10px] font-black text-blue-500 uppercase tracking-[0.2em] mb-2">Fakta Menarik</h4>
+                                    <p class="text-gray-700 text-sm leading-relaxed font-medium" x-text="extras"></p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <button
+                        type="button"
+                        x-on:click="open = false"
+                        class="inline-flex items-center gap-3 px-6 py-2.5 bg-gray-900 text-white rounded-full text-[10px] font-black uppercase tracking-[0.2em] hover:bg-emerald-600 hover:shadow-lg hover:shadow-emerald-200 transition-all duration-300 active:translate-y-0.5">
+                        <span>Langkau ke Laman Utama</span>
+                        <div class="w-5 h-5 bg-white/20 rounded-full flex items-center justify-center group-hover:rotate-45 transition-transform">
+                            <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="3" d="M17 8l4 4m0 0l-4 4m4-4H3"></path>
+                            </svg>
+                        </div>
+                    </button>
+                @else
+                    <div class="py-10 text-gray-400 italic text-sm">Sedang menyediakan soalan...</div>
+                @endif
             </div>
         </div>
+    </div>
+</div>
 
 <style>
     .custom-scrollbar::-webkit-scrollbar {

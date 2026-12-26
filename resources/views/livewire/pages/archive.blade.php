@@ -77,81 +77,270 @@ $viewDetails = function ($id) {
 
 <div class="min-h-screen bg-[#f8fafc]">
     <x-top-nav />
-    <div class="max-w-7xl mx-auto px-6 pt-10">
-      <header class="relative overflow-hidden rounded-[40px] p-8 md:p-16 mb-12 border border-white/10 bg-gradient-to-br from-[#0f172a] via-[#1e1b4b] to-[#042f2e] shadow-[0_30px_100px_-15px_rgba(30,27,75,0.7)]">
-          <div class="absolute top-0 right-0 w-[500px] h-[500px] bg-indigo-500/20 rounded-full -mr-48 -mt-48 blur-[120px] mix-blend-screen pointer-events-none"></div>
-          <div class="absolute bottom-0 left-1/3 w-[350px] h-[350px] bg-emerald-500/10 rounded-full -mb-32 blur-[100px] mix-blend-screen pointer-events-none"></div>
-          <div class="absolute bottom-0 left-0 w-80 h-80 bg-fuchsia-500/10 rounded-full -ml-32 -mb-32 blur-[90px] mix-blend-screen pointer-events-none"></div>
+    <div class="max-w-7xl mx-auto px-6 pt-6">
+      <header class="relative overflow-hidden rounded-[28px] p-6 md:px-12 md:py-10 mb-8 border border-white/10 bg-gradient-to-br from-[#0b1120] via-[#131836] to-[#062426] shadow-[0_20px_60px_-15px_rgba(15,23,42,0.8)]">
 
-          <div class="absolute right-12 top-1/2 -translate-y-1/2 opacity-15 pointer-events-none hidden lg:block select-none">
-              <svg width="280" height="280" viewBox="0 0 24 24" fill="none" stroke="url(#sparkleGradient)" stroke-width="0.75">
-                  <defs>
-                      <linearGradient id="sparkleGradient" x1="0%" y1="0%" x2="100%" y2="100%">
-                          <stop offset="0%" stop-color="#a5b4fc" />
-                          <stop offset="100%" stop-color="#2dd4bf" />
-                      </linearGradient>
-                  </defs>
-                  <path d="M5 3v4M3 5h4M6 17v4m-2-2h4m5-16l2.286 6.857L21 12l-7.714 2.143L11 21l-2.286-6.857L1 12l7.714-2.143L11 3z"></path>
-              </svg>
-          </div>
+          <!-- Subtle Corporate Tech Grid Overlay -->
+          <div class="absolute inset-0 bg-[linear-gradient(to_right,rgba(255,255,255,0.03)_1px,transparent_1px),linear-gradient(to_bottom,rgba(255,255,255,0.03)_1px,transparent_1px)] bg-[size:32px_32px] [mask-image:radial-gradient(ellipse_75%_65%_at_50%_50%,#000_60%,transparent_100%)] pointer-events-none"></div>
 
-          <div class="relative z-10 flex flex-col lg:flex-row items-center justify-between gap-12">
-              <div class="lg:w-1/2 space-y-6 text-center lg:text-left">
-                  <div class="inline-flex items-center px-4 py-1.5 bg-gradient-to-r from-indigo-500/15 via-purple-500/15 to-teal-500/15 border border-indigo-400/20 rounded-full shadow-[inset_0_1px_12px_rgba(255,255,255,0.05)]">
-                      <span class="bg-gradient-to-r from-indigo-200 via-purple-200 to-teal-200 bg-clip-text text-transparent text-[10px] font-black uppercase tracking-[0.35em]">Pentas Kecemerlangan JPA</span>
-                  </div>
+          <!-- Ambient AI Glows -->
+          <div class="absolute -top-24 -right-24 w-96 h-96 bg-indigo-500/20 rounded-full blur-[90px] mix-blend-screen pointer-events-none"></div>
+          <div class="absolute -bottom-24 left-1/4 w-80 h-80 bg-cyan-500/15 rounded-full blur-[80px] mix-blend-screen pointer-events-none"></div>
 
-                  <h1 class="text-5xl md:text-6xl font-black leading-[1.05] text-white tracking-tight">
-                      Arkib <br>
-                      <span class="bg-gradient-to-r from-indigo-300 via-cyan-300 to-emerald-300 bg-clip-text text-transparent italic font-serif font-light">Inovasi</span>
-                  </h1>
+          <!-- Top Subtle Accent Line -->
+          <div class="absolute top-0 inset-x-0 h-[1px] bg-gradient-to-r from-transparent via-cyan-400/40 to-transparent"></div>
 
-                  <p class="text-slate-300/85 text-base md:text-lg font-normal max-w-xl leading-relaxed">
-                      Mengiktiraf idea kreatif dan projek digital yang memberikan impak tinggi kepada penyampaian perkhidmatan jabatan.
-                  </p>
+          <div class="relative z-10 max-w-2xl space-y-4">
+              <h1 class="text-3xl md:text-5xl font-extrabold leading-tight text-white tracking-tight">
+                  Arkib <span class="bg-gradient-to-r from-indigo-300 via-cyan-300 to-emerald-300 bg-clip-text text-transparent italic font-serif font-light">Inovasi</span>
+              </h1>
 
-                  <div class="mt-8 max-w-md relative group">
-                      <div class="absolute -inset-0.5 bg-gradient-to-r from-indigo-500 via-purple-500 to-teal-500 rounded-2xl blur opacity-30 group-hover:opacity-50 transition duration-300"></div>
-                      <div class="relative">
-                          <input type="text" wire:model.live.debounce.300ms="search" placeholder="Cari nama projek..."
-                              class="w-full pl-12 pr-6 py-4 rounded-2xl border border-white/10 bg-slate-900/60 backdrop-blur-xl text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-teal-400 focus:border-transparent transition-all shadow-2xl">
-                          <svg class="w-5 h-5 text-indigo-300 absolute left-4 top-1/2 -translate-y-1/2 group-hover:scale-110 transition-transform duration-200" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path>
-                          </svg>
-                      </div>
-                  </div>
-              </div>
+              <p class="text-slate-300/80 text-sm md:text-base font-normal leading-relaxed">
+                  Terokai idea, projek dan pencapaian inovasi JPA yang boleh menjadi inspirasi untuk anda mencetuskan inovasi baharu.
+              </p>
 
-              <div class="lg:w-1/2 grid grid-cols-1 sm:grid-cols-2 gap-4 w-full">
-                  <div class="p-6 rounded-[2rem] border border-white/5 bg-white/[0.03] backdrop-blur-xl shadow-2xl transition-all duration-300 hover:-translate-y-1.5 hover:bg-white/[0.06] hover:border-indigo-500/30 group">
-                      <div class="w-10 h-10 bg-gradient-to-tr from-indigo-600 to-cyan-500 rounded-2xl flex items-center justify-center text-white font-bold mb-4 shadow-lg shadow-indigo-500/20 transform group-hover:rotate-6 transition-transform">
-                          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M13 10V3L4 14h7v7l9-11h-7z" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></path></svg>
-                      </div>
-                      <h3 class="bg-gradient-to-r from-indigo-300 to-cyan-200 bg-clip-text text-transparent font-extrabold text-sm mb-1 uppercase tracking-wider">Impak Digital</h3>
-                      <p class="text-slate-300 text-sm leading-relaxed">Transformasi proses kerja melalui teknologi terkini.</p>
-                  </div>
-
-                  <div class="p-6 rounded-[2rem] border border-white/5 bg-white/[0.03] backdrop-blur-xl shadow-2xl transition-all duration-300 hover:-translate-y-1.5 hover:bg-white/[0.06] hover:border-emerald-500/30 group">
-                      <div class="w-10 h-10 bg-gradient-to-tr from-emerald-500 to-teal-400 rounded-2xl flex items-center justify-center text-white font-bold mb-4 shadow-lg shadow-emerald-500/20 transform group-hover:-rotate-6 transition-transform">
-                          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></path></svg>
-                      </div>
-                      <h3 class="bg-gradient-to-r from-emerald-300 to-teal-200 bg-clip-text text-transparent font-extrabold text-sm mb-1 uppercase tracking-wider">Kualiti Diiktiraf</h3>
-                      <p class="text-slate-300 text-sm leading-relaxed">Projek yang telah melalui penilaian juri profesional.</p>
-                  </div>
-
-                  <div class="p-6 rounded-[2rem] border border-white/5 bg-gradient-to-r from-indigo-500/10 via-purple-500/5 to-transparent backdrop-blur-xl sm:col-span-2 flex items-center gap-6 shadow-2xl transition-all duration-300 hover:border-purple-500/20">
-                      <div class="w-14 h-14 bg-gradient-to-br from-white/10 to-white/0 rounded-2xl flex-shrink-0 flex items-center justify-center text-2xl border border-white/10 shadow-inner group-hover:scale-105 transition-transform">
-                          🏆
-                      </div>
-                      <div>
-                          <h3 class="bg-gradient-to-r from-purple-200 to-pink-200 bg-clip-text text-transparent font-extrabold text-sm mb-0.5 uppercase tracking-[0.15em]">Hab Rujukan Inovasi</h3>
-                          <p class="text-slate-300/90 text-[14px] leading-relaxed">Himpunan kejayaan warga JPA dalam menerajui perubahan sektor awam.</p>
-                      </div>
+              <div class="pt-2 max-w-md relative group">
+                  <div class="absolute -inset-0.5 bg-gradient-to-r from-indigo-500 via-cyan-500 to-emerald-500 rounded-xl blur opacity-25 group-hover:opacity-50 transition duration-300"></div>
+                  <div class="relative flex items-center">
+                      <input type="text" wire:model.live.debounce.300ms="search" placeholder="Cari nama projek..."
+                          class="w-full pl-11 pr-4 py-3 rounded-xl border border-white/10 bg-slate-950/70 backdrop-blur-xl text-sm text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-cyan-400/70 focus:border-transparent transition-all shadow-xl">
+                      <svg class="w-4 h-4 text-cyan-300 absolute left-4 top-1/2 -translate-y-1/2 group-hover:scale-110 transition-transform duration-200" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path>
+                      </svg>
                   </div>
               </div>
           </div>
       </header>
-    </div>
+
+      <section>
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-6">
+          <div class="flex items-center gap-3">
+              <div class="p-2 rounded-xl bg-gradient-to-br from-indigo-500/10 to-cyan-500/10 border border-indigo-500/20 text-indigo-600">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="1.8">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M21 7.5l-9-5.25L3 7.5m18 0l-9 5.25m9-5.25v9l-9 5.25M3 7.5l9 5.25M3 7.5v9l9 5.25m0-9v9" />
+                </svg>
+              </div>
+              <div>
+                  <h2 class="text-xl md:text-2xl font-extrabold text-slate-900 tracking-tight">
+                      Portfolio Inovasi JPA
+                  </h2>
+                  <p class="text-xs text-slate-500">Pilih kategori untuk meneroka repositori projek mengikut portfolio.</p>
+              </div>
+          </div>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+          <!-- Card 1: Sosial -->
+          <div class="group relative rounded-3xl p-[1px] bg-gradient-to-b from-slate-200 to-slate-100 hover:from-indigo-400 hover:via-cyan-400 hover:to-emerald-400 transition-all duration-300 shadow-[0_8px_30px_rgb(0,0,0,0.04)] hover:shadow-[0_20px_40px_-15px_rgba(99,102,241,0.25)]">
+              <div class="relative h-full bg-white rounded-[23px] p-6 overflow-hidden flex flex-col justify-between">
+                  <!-- Subtle AI corner glow on hover -->
+                  <div class="absolute -top-12 -right-12 w-32 h-32 bg-indigo-500/10 rounded-full blur-2xl opacity-0 group-hover:opacity-100 transition-opacity duration-500 pointer-events-none"></div>
+                  <!-- Subtle dot matrix -->
+                  <div class="absolute inset-0 bg-[radial-gradient(#e2e8f0_1px,transparent_1px)] [background-size:16px_16px] opacity-40 pointer-events-none"></div>
+
+                  <div class="relative z-10 flex items-start justify-between mb-6">
+                      <!-- Crisp SVG Icon Badge -->
+                      <div class="w-12 h-12 rounded-2xl bg-indigo-50 border border-indigo-100 text-indigo-600 flex items-center justify-center group-hover:bg-gradient-to-br group-hover:from-indigo-600 group-hover:to-cyan-500 group-hover:text-white group-hover:border-transparent transition-all duration-300 shadow-sm">
+                          <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="1.8">
+                              <path stroke-linecap="round" stroke-linejoin="round" d="M18 18.72a9.094 9.094 0 003.741-.479 3 3 0 00-4.682-2.72m.94 3.198l.001.031c0 .225-.012.447-.037.666A11.944 11.944 0 0112 21c-2.17 0-4.207-.576-5.963-1.584A6.062 6.062 0 016 18.719m12 0a5.971 5.971 0 00-.941-3.197m0 0A5.995 5.995 0 0012 12.75a5.995 5.995 0 00-5.058 2.772m0 0a3 3 0 00-4.681 2.72 8.986 8.986 0 003.74.477m.94-3.197a5.971 5.971 0 00-.94 3.197M15 6.75a3 3 0 11-6 0 3 3 0 016 0zm6 3a2.25 2.25 0 11-4.5 0 2.25 2.25 0 014.5 0zm-13.5 0a2.25 2.25 0 11-4.5 0 2.25 2.25 0 014.5 0z" />
+                          </svg>
+                      </div>
+
+                      <!-- AI Data Pill -->
+                      <div class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-slate-900 text-white text-xs font-mono font-semibold shadow-sm group-hover:bg-gradient-to-r group-hover:from-indigo-600 group-hover:to-cyan-600 transition-colors">
+                          <span class="w-1.5 h-1.5 rounded-full bg-cyan-400"></span>
+                          659 <span class="text-[10px] font-sans font-normal text-slate-300">projek</span>
+                      </div>
+                  </div>
+
+                  <div class="relative z-10 flex-1">
+                      <h3 class="text-base font-extrabold text-slate-900 uppercase tracking-wider mb-1.5 group-hover:text-indigo-600 transition-colors">
+                          Sosial
+                      </h3>
+                      <p class="text-xs md:text-sm text-slate-500 leading-relaxed mb-5">
+                          Inovasi dalam bidang sosial, kebajikan dan kemasyarakatan
+                      </p>
+                  </div>
+
+                  <!-- Compact Year Pills -->
+                  <div class="relative z-10 pt-4 border-t border-slate-100">
+                      <div class="flex items-center justify-between mb-2.5">
+                          <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Pilih Tahun</span>
+                          <button type="button" class="inline-flex items-center gap-1 text-[11px] font-medium text-indigo-600 hover:text-indigo-700 hover:underline transition-colors">
+                              <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="1.8">
+                                  <path stroke-linecap="round" stroke-linejoin="round" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                              </svg>
+                              Definisi
+                          </button>
+                      </div>
+
+                      <div class="flex flex-wrap gap-2">
+                          <button type="button" wire:click="selectYear('sosial', 2026)"
+                              class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-slate-50 border border-slate-200/80 hover:border-indigo-400 hover:bg-indigo-50 text-xs font-semibold text-slate-700 hover:text-indigo-700 transition-all cursor-pointer">
+                              <span>2026</span>
+                              <span class="px-1.5 py-0.5 rounded-md bg-white border border-slate-200/60 text-[10px] font-mono text-slate-500">13</span>
+                          </button>
+                          <button type="button" wire:click="selectYear('sosial', 2025)"
+                              class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-slate-50 border border-slate-200/80 hover:border-indigo-400 hover:bg-indigo-50 text-xs font-semibold text-slate-700 hover:text-indigo-700 transition-all cursor-pointer">
+                              <span>2025</span>
+                              <span class="px-1.5 py-0.5 rounded-md bg-white border border-slate-200/60 text-[10px] font-mono text-slate-500">64</span>
+                          </button>
+                          <button type="button" wire:click="selectYear('sosial', 2024)"
+                              class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-slate-50 border border-slate-200/80 hover:border-indigo-400 hover:bg-indigo-50 text-xs font-semibold text-slate-700 hover:text-indigo-700 transition-all cursor-pointer">
+                              <span>2024</span>
+                              <span class="px-1.5 py-0.5 rounded-md bg-white border border-slate-200/60 text-[10px] font-mono text-slate-500">243</span>
+                          </button>
+                          <button type="button" wire:click="selectYear('sosial', 2023)"
+                              class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-slate-50 border border-slate-200/80 hover:border-indigo-400 hover:bg-indigo-50 text-xs font-semibold text-slate-700 hover:text-indigo-700 transition-all cursor-pointer">
+                              <span>2023</span>
+                              <span class="px-1.5 py-0.5 rounded-md bg-white border border-slate-200/60 text-[10px] font-mono text-slate-500">235</span>
+                          </button>
+                          <button type="button" wire:click="selectYear('sosial', 2022)"
+                              class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-slate-50 border border-slate-200/80 hover:border-indigo-400 hover:bg-indigo-50 text-xs font-semibold text-slate-700 hover:text-indigo-700 transition-all cursor-pointer">
+                              <span>2022</span>
+                              <span class="px-1.5 py-0.5 rounded-md bg-white border border-slate-200/60 text-[10px] font-mono text-slate-500">101</span>
+                          </button>
+                      </div>
+                  </div>
+              </div>
+          </div>
+
+          <!-- Card 2: Penyampaian Perkhidmatan -->
+          <div class="group relative rounded-3xl p-[1px] bg-gradient-to-b from-slate-200 to-slate-100 hover:from-cyan-400 hover:via-teal-400 hover:to-emerald-400 transition-all duration-300 shadow-[0_8px_30px_rgb(0,0,0,0.04)] hover:shadow-[0_20px_40px_-15px_rgba(6,182,212,0.25)]">
+              <div class="relative h-full bg-white rounded-[23px] p-6 overflow-hidden flex flex-col justify-between">
+                  <div class="absolute -top-12 -right-12 w-32 h-32 bg-cyan-500/10 rounded-full blur-2xl opacity-0 group-hover:opacity-100 transition-opacity duration-500 pointer-events-none"></div>
+                  <div class="absolute inset-0 bg-[radial-gradient(#e2e8f0_1px,transparent_1px)] [background-size:16px_16px] opacity-40 pointer-events-none"></div>
+
+                  <div class="relative z-10 flex items-start justify-between mb-6">
+                      <div class="w-12 h-12 rounded-2xl bg-cyan-50 border border-cyan-100 text-cyan-600 flex items-center justify-center group-hover:bg-gradient-to-br group-hover:from-cyan-500 group-hover:to-emerald-500 group-hover:text-white group-hover:border-transparent transition-all duration-300 shadow-sm">
+                          <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="1.8">
+                              <path stroke-linecap="round" stroke-linejoin="round" d="M2.25 21h19.5m-18-18v18m10.5-18v18m6-13.5V21M6.75 6.75h.75m-.75 3h.75m-.75 3h.75m3-6h.75m-.75 3h.75m-.75 3h.75M6.75 21v-3.375c0-.621.504-1.125 1.125-1.125h2.25c.621 0 1.125.504 1.125 1.125V21M3 3h12m-.75 4.5H21m-3.75 3.75h.008v.008h-.008v-.008zm0 3h.008v.008h-.008v-.008zm0 3h.008v.008h-.008v-.008z" />
+                          </svg>
+                      </div>
+
+                      <div class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-slate-900 text-white text-xs font-mono font-semibold shadow-sm group-hover:bg-gradient-to-r group-hover:from-cyan-600 group-hover:to-emerald-600 transition-colors">
+                          <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
+                          271 <span class="text-[10px] font-sans font-normal text-slate-300">projek</span>
+                      </div>
+                  </div>
+
+                  <div class="relative z-10 flex-1">
+                      <h3 class="text-base font-extrabold text-slate-900 uppercase tracking-wider mb-1.5 group-hover:text-cyan-600 transition-colors">
+                          Penyampaian Perkhidmatan
+                      </h3>
+                      <p class="text-xs md:text-sm text-slate-500 leading-relaxed mb-5">
+                          Inovasi dalam penyampaian perkhidmatan awam dan pengurusan
+                      </p>
+                  </div>
+
+                  <!-- Compact Year Pills -->
+                  <div class="relative z-10 pt-4 border-t border-slate-100">
+                      <div class="flex items-center justify-between mb-2.5">
+                          <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Pilih Tahun</span>
+                          <button type="button" class="inline-flex items-center gap-1 text-[11px] font-medium text-cyan-600 hover:text-cyan-700 hover:underline transition-colors">
+                              <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="1.8">
+                                  <path stroke-linecap="round" stroke-linejoin="round" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                              </svg>
+                              Definisi
+                          </button>
+                      </div>
+
+                      <div class="flex flex-wrap gap-2">
+                          <button type="button" wire:click="selectYear('penyampaian', 2026)"
+                              class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-slate-50 border border-slate-200/80 hover:border-cyan-400 hover:bg-cyan-50 text-xs font-semibold text-slate-700 hover:text-cyan-700 transition-all cursor-pointer">
+                              <span>2026</span>
+                              <span class="px-1.5 py-0.5 rounded-md bg-white border border-slate-200/60 text-[10px] font-mono text-slate-500">6</span>
+                          </button>
+                          <button type="button" wire:click="selectYear('penyampaian', 2025)"
+                              class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-slate-50 border border-slate-200/80 hover:border-cyan-400 hover:bg-cyan-50 text-xs font-semibold text-slate-700 hover:text-cyan-700 transition-all cursor-pointer">
+                              <span>2025</span>
+                              <span class="px-1.5 py-0.5 rounded-md bg-white border border-slate-200/60 text-[10px] font-mono text-slate-500">43</span>
+                          </button>
+                          <button type="button" wire:click="selectYear('penyampaian', 2024)"
+                              class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-slate-50 border border-slate-200/80 hover:border-cyan-400 hover:bg-cyan-50 text-xs font-semibold text-slate-700 hover:text-cyan-700 transition-all cursor-pointer">
+                              <span>2024</span>
+                              <span class="px-1.5 py-0.5 rounded-md bg-white border border-slate-200/60 text-[10px] font-mono text-slate-500">77</span>
+                          </button>
+                          <button type="button" wire:click="selectYear('penyampaian', 2023)"
+                              class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-slate-50 border border-slate-200/80 hover:border-cyan-400 hover:bg-cyan-50 text-xs font-semibold text-slate-700 hover:text-cyan-700 transition-all cursor-pointer">
+                              <span>2023</span>
+                              <span class="px-1.5 py-0.5 rounded-md bg-white border border-slate-200/60 text-[10px] font-mono text-slate-500">70</span>
+                          </button>
+                          <button type="button" wire:click="selectYear('penyampaian', 2022)"
+                              class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-slate-50 border border-slate-200/80 hover:border-cyan-400 hover:bg-cyan-50 text-xs font-semibold text-slate-700 hover:text-cyan-700 transition-all cursor-pointer">
+                              <span>2022</span>
+                              <span class="px-1.5 py-0.5 rounded-md bg-white border border-slate-200/60 text-[10px] font-mono text-slate-500">79</span>
+                          </button>
+                      </div>
+                  </div>
+              </div>
+          </div>
+
+          <!-- Card 3: Teknologi & Digital -->
+          <div class="group relative rounded-3xl p-[1px] bg-gradient-to-b from-slate-200 to-slate-100 hover:from-purple-400 hover:via-indigo-400 hover:to-cyan-400 transition-all duration-300 shadow-[0_8px_30px_rgb(0,0,0,0.04)] hover:shadow-[0_20px_40px_-15px_rgba(168,85,247,0.25)]">
+              <div class="relative h-full bg-white rounded-[23px] p-6 overflow-hidden flex flex-col justify-between">
+                  <div class="absolute -top-12 -right-12 w-32 h-32 bg-purple-500/10 rounded-full blur-2xl opacity-0 group-hover:opacity-100 transition-opacity duration-500 pointer-events-none"></div>
+                  <div class="absolute inset-0 bg-[radial-gradient(#e2e8f0_1px,transparent_1px)] [background-size:16px_16px] opacity-40 pointer-events-none"></div>
+
+                  <div class="relative z-10 flex items-start justify-between mb-6">
+                      <div class="w-12 h-12 rounded-2xl bg-purple-50 border border-purple-100 text-purple-600 flex items-center justify-center group-hover:bg-gradient-to-br group-hover:from-purple-600 group-hover:to-indigo-500 group-hover:text-white group-hover:border-transparent transition-all duration-300 shadow-sm">
+                          <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="1.8">
+                              <path stroke-linecap="round" stroke-linejoin="round" d="M8.25 3v1.5M4.5 8.25H3m18 0h-1.5M4.5 12H3m18 0h-1.5m-15 3.75H3m18 0h-1.5M8.25 19.5V21M12 3v1.5m0 15V21m3.75-18v1.5m0 15V21m-9-1.5h10.5a2.25 2.25 0 002.25-2.25V6.75a2.25 2.25 0 00-2.25-2.25H6.75A2.25 2.25 0 004.5 6.75v10.5a2.25 2.25 0 002.25 2.25zm.75-12h9v9h-9v-9z" />
+                          </svg>
+                      </div>
+
+                      <div class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-slate-900 text-white text-xs font-mono font-semibold shadow-sm group-hover:bg-gradient-to-r group-hover:from-purple-600 group-hover:to-indigo-600 transition-colors">
+                          <span class="w-1.5 h-1.5 rounded-full bg-purple-400"></span>
+                          0 <span class="text-[10px] font-sans font-normal text-slate-300">projek</span>
+                      </div>
+                  </div>
+
+                  <div class="relative z-10 flex-1">
+                      <h3 class="text-base font-extrabold text-slate-900 uppercase tracking-wider mb-1.5 group-hover:text-purple-600 transition-colors">
+                          Teknologi & Digital
+                      </h3>
+                      <p class="text-xs md:text-sm text-slate-500 leading-relaxed mb-5">
+                          Inovasi dalam bidang teknologi, kecerdasan buatan dan automasi
+                      </p>
+                  </div>
+
+                  <!-- Compact Year Pills -->
+                  <div class="relative z-10 pt-4 border-t border-slate-100">
+                      <div class="flex items-center justify-between mb-2.5">
+                          <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Pilih Tahun</span>
+                          <button type="button" class="inline-flex items-center gap-1 text-[11px] font-medium text-purple-600 hover:text-purple-700 hover:underline transition-colors">
+                              <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="1.8">
+                                  <path stroke-linecap="round" stroke-linejoin="round" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                              </svg>
+                              Definisi
+                          </button>
+                      </div>
+
+                      <div class="flex flex-wrap gap-2">
+                          <button type="button" wire:click="selectYear('teknologi', 2026)"
+                              class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-slate-50 border border-slate-200/80 hover:border-purple-400 hover:bg-purple-50 text-xs font-semibold text-slate-700 hover:text-purple-700 transition-all cursor-pointer">
+                              <span>2026</span>
+                              <span class="px-1.5 py-0.5 rounded-md bg-white border border-slate-200/60 text-[10px] font-mono text-slate-500">0</span>
+                          </button>
+                          <button type="button" wire:click="selectYear('teknologi', 2025)"
+                              class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-slate-50 border border-slate-200/80 hover:border-purple-400 hover:bg-purple-50 text-xs font-semibold text-slate-700 hover:text-purple-700 transition-all cursor-pointer">
+                              <span>2025</span>
+                              <span class="px-1.5 py-0.5 rounded-md bg-white border border-slate-200/60 text-[10px] font-mono text-slate-500">0</span>
+                          </button>
+                          <button type="button" wire:click="selectYear('teknologi', 2024)"
+                              class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-slate-50 border border-slate-200/80 hover:border-purple-400 hover:bg-purple-50 text-xs font-semibold text-slate-700 hover:text-purple-700 transition-all cursor-pointer">
+                              <span>2024</span>
+                              <span class="px-1.5 py-0.5 rounded-md bg-white border border-slate-200/60 text-[10px] font-mono text-slate-500">0</span>
+                          </button>
+                      </div>
+                  </div>
+              </div>
+          </div>
+      </div>
+    </section>
+  </div>
+
+
 
     <section class="max-w-7xl mx-auto px-6 mt-12">
         <div class="flex flex-col gap-5">

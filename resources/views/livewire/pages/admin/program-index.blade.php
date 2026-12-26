@@ -390,8 +390,9 @@ $openCreateModal = function() {
         'category_id', 'publication_id', 'form_publication_id', 'competition_id',
         'created_by', 'visibility_type', 'target_program_id',
         'same_as_start_date', 'same_as_end_date', 'material_url',
-        'agendas', 'newSpeakerName', 'newSpeakerPosition', 'newSpeakerOrganization', 'newSpeakerBio', 'newSpeakerPhoto',
+        'newSpeakerName', 'newSpeakerPosition', 'newSpeakerOrganization', 'newSpeakerBio', 'newSpeakerPhoto',
     ]);
+    $this->agendas = []; // <-- Tambah baris ini
     $this->activeTab = 'details';
     $this->loadSpeakers();
     $this->created_by = auth()->user()->id;
@@ -740,11 +741,11 @@ $saveNewSpeaker = function () {
                                 class="px-4 py-2.5 text-xs font-bold rounded-t-xl border-b-2 transition flex items-center gap-1.5
                                        {{ $activeTab === 'agenda' ? 'border-blue-600 text-blue-600 bg-blue-50/50' : 'border-transparent text-gray-500 hover:text-gray-700' }}">
                             Penceramah & Agenda
-                            @if(count($agendas) > 0)
-                                <span class="px-1.5 py-0.5 text-[10px] rounded-full bg-blue-100 text-blue-700">
-                                    {{ count($agendas) }}
-                                </span>
-                            @endif
+                            @if(count($agendas ?? []) > 0)
+    <span class="px-1.5 py-0.5 text-[10px] rounded-full bg-blue-100 text-blue-700">
+        {{ count($agendas ?? []) }}
+    </span>
+@endif
                         </button>
                     </div>
 

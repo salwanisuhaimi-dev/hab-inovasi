@@ -14,7 +14,6 @@ class Archive extends Model
         'department_id',
         'project_name',
         'group_name',
-        'year',
         'track',
         'competition',
         'achievement',
@@ -22,6 +21,8 @@ class Archive extends Model
         'image_paths',
         'video_link',
         'description',
+        'portfolio',
+        'year'
     ];
 
     protected $casts = [
