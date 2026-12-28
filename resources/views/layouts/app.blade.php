@@ -170,6 +170,11 @@
                                 {{ __('Urus Kategori Program') }}
                             </a>
                         </div>
+                        <div x-show="openSettings" x-cloak class="ml-8 mt-2 space-y-1">
+                            <a href="{{ route('admin.settings.manage-faqs') }}" class="block text-xs text-gray-500 hover:text-blue-600">
+                                {{ __('Urus Soalan FAQ') }}
+                            </a>
+                        </div>
 
                     </div>
                 @endif

@@ -1,13 +1,21 @@
 <?php
 
-use function Livewire\Volt\{layout, state};
+use App\Models\Faq;
+use function Livewire\Volt\{layout, state, with};
 
 layout('layouts.landing');
 
-state(['openIndex' => null]);
+state(['openId' => null]);
 
-$toggle = function ($index) {
-    $this->openIndex = $this->openIndex === $index ? null : $index;
+with([
+    'faqs' => fn() => Faq::where('is_active', true)
+        ->orderBy('sort_order')
+        ->orderBy('id')
+        ->get(),
+]);
+
+$toggle = function ($id) {
+    $this->openId = $this->openId === $id ? null : $id;
 };
 
 ?>
@@ -37,10 +45,6 @@ $toggle = function ($index) {
                 </div>
             </div>
 
-            <!--<span class="inline-flex items-center px-3.5 py-1.5 rounded-full text-xs font-bold uppercase tracking-[0.25em] bg-blue-500/10 text-blue-400 border border-blue-500/20">
-                Bantuan
-            </span>-->
-
             <h2 class="text-4xl sm:text-5xl font-extrabold tracking-tight text-white mt-4 leading-tight">
                 Soalan <span class="text-transparent bg-clip-text bg-gradient-to-r from-blue-400 to-indigo-400 font-serif italic">Lazim</span>
             </h2>
@@ -50,34 +54,39 @@ $toggle = function ($index) {
             </p>
         </div>
     </header>
+
     <main class="max-w-3xl mx-auto px-6 py-20">
         <div class="space-y-4">
-            @php
-                $faqs = [
-                    ['q' => 'Apa itu Hab Inovasi?', 'a' => 'Hab Inovasi adalah platform pusat untuk warga jabatan berkongsi, mendokumentasikan, dan meneroka projek-projek inovasi digital.'],
-                    ['q' => 'Siapa yang boleh menghantar idea?', 'a' => 'Semua warga jabatan yang berdaftar boleh menghantar idea atau projek inovasi mereka melalui modul Hantar Idea.'],
-                    ['q' => 'Adakah projek saya akan disemak?', 'a' => 'Ya, setiap projek yang dihantar akan melalui proses semakan oleh Admin sebelum dipaparkan di Arkib Inovasi.'],
-                    ['q' => 'Bagaimana cara untuk menyertai Kuiz?', 'a' => 'Anda boleh terus ke modul Kuiz di Homepage dan pilih kuiz yang sedang aktif untuk menguji pengetahuan anda.'],
-                ];
-            @endphp
-
-            @foreach($faqs as $index => $faq)
+            @forelse($faqs as $faq)
                 <div class="bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden">
                     <button
-                        wire:click="toggle({{ $index }})"
+                        wire:click="toggle({{ $faq->id }})"
                         class="w-full flex items-center justify-between p-6 text-left hover:bg-gray-50 transition"
                     >
-                        <span class="font-bold text-gray-900">{{ $faq['q'] }}</span>
-                        <svg class="w-5 h-5 text-blue-600 transform {{ $openIndex === $index ? 'rotate-180' : '' }} transition" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <div class="flex flex-col gap-1 pr-4">
+                            @if($faq->category)
+                                <span class="text-[10px] font-bold uppercase tracking-wider text-blue-600">
+                                    {{ $faq->category }}
+                                </span>
+                            @endif
+                            <span class="font-bold text-gray-900">{{ $faq->question }}</span>
+                        </div>
+                        <svg class="w-5 h-5 shrink-0 text-blue-600 transform {{ $openId === $faq->id ? 'rotate-180' : '' }} transition" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path>
                         </svg>
                     </button>
 
-                    <div class="{{ $openIndex === $index ? 'block' : 'hidden' }} px-6 pb-6 text-gray-600 leading-relaxed border-t border-gray-50 pt-4">
-                        {{ $faq['a'] }}
+                    <div class="{{ $openId === $faq->id ? 'block' : 'hidden' }} px-6 pb-6 text-gray-600 leading-relaxed border-t border-gray-50 pt-4">
+                        <div class="space-y-2 [&_a]:text-blue-600 [&_a]:font-semibold [&_a]:underline hover:[&_a]:text-blue-800">
+                            {!! $faq->formatted_answer !!}
+                        </div>
                     </div>
                 </div>
-            @endforeach
+            @empty
+                <div class="bg-white rounded-2xl border border-gray-100 shadow-sm p-12 text-center text-gray-400 italic">
+                    Tiada soalan lazim buat masa ini.
+                </div>
+            @endforelse
         </div>
     </main>
 

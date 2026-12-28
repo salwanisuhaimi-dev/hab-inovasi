@@ -199,6 +199,9 @@ Route::middleware(['auth', 'admin'])->prefix('admin')->group(function () {
     Volt::route('/manage-programs', 'pages.admin.settings.manage-programs')
         ->name('admin.settings.manage-programs');
 
+    Volt::route('/manage-faqs', 'pages.admin.settings.manage-faqs')
+        ->name('admin.settings.manage-faqs');
+
 });
 
 require __DIR__.'/auth.php';
