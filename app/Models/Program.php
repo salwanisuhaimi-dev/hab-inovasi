@@ -121,4 +121,9 @@ class Program extends Model
         return $this->hasMany(ProgramAgenda::class)->orderBy('order');
     }
 
+    public function whitelists()
+    {
+        return $this->hasMany(ProgramWhitelist::class);
+    }
+
 }

@@ -10,6 +10,22 @@
                 <div class="flex-1"></div>
 
                 <div class="flex items-center space-x-8">
+
+                    <a href="{{ route('info') }}"
+                       class="text-sm font-bold uppercase transition-all duration-300 relative py-2 {{ request()->is('info') ? 'text-blue-600' : 'text-gray-600 hover:text-blue-600' }}">
+                       Info
+                       @if(request()->routeIs('info'))
+                            <span class="absolute bottom-0 left-0 w-full h-0.5 bg-blue-600 rounded-full"></span>
+                       @endif
+                    </a>
+                    <a href="{{ route('publication') }}"
+                       class="text-sm font-bold uppercase transition-all duration-300 relative py-2 {{ request()->is('publication') ? 'text-blue-600' : 'text-gray-600 hover:text-blue-600' }}">
+                       Penerbitan
+                       @if(request()->is('publication'))
+                            <span class="absolute bottom-0 left-0 w-full h-0.5 bg-blue-600 rounded-full"></span>
+                       @endif
+                    </a>
+
                     <div class="relative" x-data="{ open: false }" @click.away="open = false">
                         <button @mouseover="open = true"
                                 class="flex items-center text-sm font-bold transition uppercase py-2 {{ request()->routeIs('pertandingan.*') ? 'text-blue-600' : 'text-gray-600 hover:text-blue-600' }}">
@@ -34,20 +50,6 @@
                             @endforeach
                         </div>
                     </div>
-                    <a href="{{ route('info') }}"
-                       class="text-sm font-bold uppercase transition-all duration-300 relative py-2 {{ request()->is('info') ? 'text-blue-600' : 'text-gray-600 hover:text-blue-600' }}">
-                       Info
-                       @if(request()->routeIs('info'))
-                            <span class="absolute bottom-0 left-0 w-full h-0.5 bg-blue-600 rounded-full"></span>
-                       @endif
-                    </a>
-                    <a href="{{ route('publication') }}"
-                       class="text-sm font-bold uppercase transition-all duration-300 relative py-2 {{ request()->is('publication') ? 'text-blue-600' : 'text-gray-600 hover:text-blue-600' }}">
-                       Penerbitan
-                       @if(request()->is('publication'))
-                            <span class="absolute bottom-0 left-0 w-full h-0.5 bg-blue-600 rounded-full"></span>
-                       @endif
-
 
                     <a href="{{ route('faq') }}"
                        class="text-sm font-bold uppercase transition-all duration-300 relative py-2 {{ request()->routeIs('faq') ? 'text-blue-600' : 'text-gray-600 hover:text-blue-600' }}">

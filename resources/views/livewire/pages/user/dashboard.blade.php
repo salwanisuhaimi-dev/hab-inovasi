@@ -16,21 +16,23 @@ state([
 with([
   'programs' => fn() => Program::latest()
       ->where(function ($query) {
-      $query->whereDate('submission_start_date', '<=', now())
-            ->whereDate('deadline', '>=', now());
+          $query->whereDate('submission_start_date', '<=', now())
+                ->whereDate('deadline', '>=', now());
       })
       ->whereHas('category', function ($typeQuery) {
-            $typeQuery->where('requires_submission', true);
+          $typeQuery->where('requires_submission', true);
       })
       ->where(function ($query) {
           // 1. Show all public programs (or legacy nulls)
           $query->where('visibility_type', 'all')
                 ->orWhereNull('visibility_type');
 
-          // 2. OR show gated programs if the logged-in user owns a matching submission ID
+          // 2. OR show gated programs if the logged-in user matches
           if (auth()->check()) {
               $userSubmissionIds = auth()->user()->submissions()->pluck('id')->toArray();
+              $userEmail = strtolower(auth()->user()->email);
 
+              // 2a. Participants of a previous program
               $query->orWhere(function ($subQuery) use ($userSubmissionIds) {
                   $subQuery->where('visibility_type', 'program_participants')
                            ->where(function ($jsonQuery) use ($userSubmissionIds) {
@@ -44,6 +46,14 @@ with([
                                }
                            });
               });
+
+              // 2b. Whitelisted by email (CSV / Excel upload)
+              $query->orWhere(function ($whitelistQuery) use ($userEmail) {
+                  $whitelistQuery->where('visibility_type', 'whitelist')
+                                 ->whereHas('whitelists', function ($w) use ($userEmail) {
+                                     $w->where('email', $userEmail);
+                                 });
+              });
           }
       })
       ->withExists(['submissions as has_submitted' => function($query) {
@@ -54,7 +64,6 @@ with([
     'myCoffB' => fn() => CoffeeBreakSession::where('created_by', auth()->id())->count(),
     'myPitches' => fn() => Pitch::where('user_id', auth()->id())->count(),
 ])
-
 
 ?>
 
@@ -91,6 +100,7 @@ with([
                 </div>
             </div>
         @endif
+
         <div class="bg-white overflow-hidden shadow-sm sm:rounded-lg mb-6">
             <div class="p-6 text-gray-900">
                 <h3 class="text-lg font-bold">Selamat Datang, {{ auth()->user()->name }}!</h3>
@@ -140,13 +150,13 @@ with([
             <a href="{{ route('user.pitches') }}" class="block transform transition hover:scale-[1.02] active:scale-95">
                 <div class="bg-white p-6 rounded-xl shadow-sm border border-gray-100 hover:border-blue-300 hover:shadow-md transition-all">
                     <div class="flex items-center">
-                      <div class="p-3 bg-indigo-100 rounded-lg text-indigo-600">
-                          <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
-                              <path stroke-linecap="round" stroke-linejoin="round" d="M12 18a3.75 3.75 0 0 0 .495-7.467 5.99 5.99 0 0 0-1.925 0A3.75 3.75 0 0 0 12 18Z" />
-                              <path stroke-linecap="round" stroke-linejoin="round" d="M12 22h.008v.008H12V22ZM12 18v2M9.5 20h5" />
-                          </svg>
-                      </div>
-                      <div class="ml-4">
+                        <div class="p-3 bg-indigo-100 rounded-lg text-indigo-600">
+                            <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M12 18a3.75 3.75 0 0 0 .495-7.467 5.99 5.99 0 0 0-1.925 0A3.75 3.75 0 0 0 12 18Z" />
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M12 22h.008v.008H12V22ZM12 18v2M9.5 20h5" />
+                            </svg>
+                        </div>
+                        <div class="ml-4">
                             <p class="text-sm text-gray-500 uppercase font-bold">Idea Inovasi</p>
                             <h3 class="text-2xl font-black">{{ $myPitches }}</h3>
                         </div>
@@ -197,41 +207,46 @@ with([
                     <p class="text-gray-500 font-medium">Tiada program baru ditawarkan buat masa ini.</p>
                 </div>
             @else
+                <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                    @foreach($programs as $program)
+                        <div class="bg-white rounded-3xl border border-gray-100 shadow-sm p-8 hover:shadow-md transition-all flex flex-col h-full">
+                            <div class="mb-4 flex items-center gap-2 flex-wrap">
+                                <span class="px-3 py-1 bg-yellow-100 text-yellow-700 text-[10px] font-black uppercase rounded-full">
+                                    {{ $program->prize }}
+                                </span>
+                                @if($program->visibility_type === 'whitelist')
+                                    <span class="px-3 py-1 bg-indigo-100 text-indigo-700 text-[10px] font-black uppercase rounded-full">
+                                        Jemputan
+                                    </span>
+                                @endif
+                            </div>
 
-            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-                @foreach($programs as $program)
-                <div class="bg-white rounded-3xl border border-gray-100 shadow-sm p-8 hover:shadow-md transition-all flex flex-col h-full">
-                    <div class="mb-4">
-                        <span class="px-3 py-1 bg-yellow-100 text-yellow-700 text-[10px] font-black uppercase rounded-full">
-                            {{ $program->prize }}
-                        </span>
-                    </div>
+                            <div class="flex-grow">
+                                <h4 class="font-bold text-gray-900 leading-tight mb-2 text-lg">
+                                    {{ $program->title }}
+                                </h4>
 
-                <div class="flex-grow">
-                    <h4 class="font-bold text-gray-900 leading-tight mb-2 text-lg">
-                        {{ $program->title }}
-                    </h4>
+                                <div class="text-xs text-gray-500 flex items-center mb-6">
+                                    <svg class="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"></path>
+                                    </svg>
+                                    Tamat: {{ \Carbon\Carbon::parse($program->deadline)->format('d/m/Y') }}
+                                </div>
+                            </div>
 
-                    <div class="text-xs text-gray-500 flex items-center mb-6">
-                        <svg class="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"></path>
-                        </svg>
-                        Tamat: {{ \Carbon\Carbon::parse($program->deadline)->format('d/m/Y') }}
-                    </div>
+                            <div class="mt-auto pt-4">
+                                @if($program->has_submitted)
+                                @else
+                                    <a href="{{ route('submissions.create', ['program' => $program->id, 'submission_slug' => $program->category->submission_slug]) }}"
+                                          class="block w-full text-center py-4 bg-blue-600 text-white rounded-2xl font-black text-sm hover:bg-blue-700 transition shadow-lg shadow-blue-100">
+                                          Sertai
+                                    </a>
+                                @endif
+                            </div>
+                        </div>
+                    @endforeach
                 </div>
-
-                <div class="mt-auto pt-4">
-                  @if($program->has_submitted)
-                  @else
-                      <a href="{{ route('submissions.create', ['program' => $program->id, 'submission_slug' => $program->category->submission_slug]) }}"
-                            class="block w-full text-center py-4 bg-blue-600 text-white rounded-2xl font-black text-sm hover:bg-blue-700 transition shadow-lg shadow-blue-100">
-                            Sertai Sekarang
-                      </a>
-                  @endif
-                </div>
-            </div>
-                @endforeach
-        </div>
             @endif
+        </div>
     </div>
 </div>

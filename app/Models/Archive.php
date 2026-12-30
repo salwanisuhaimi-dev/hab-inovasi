@@ -5,6 +5,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Archive extends Model
 {
@@ -39,5 +40,10 @@ class Archive extends Model
         return $this->belongsToMany(Competition::class)
                 ->withPivot('achievement', 'year')
                 ->withTimestamps();
+    }
+
+    public function teamMembers(): HasMany
+    {
+        return $this->hasMany(TeamMember::class);
     }
 }

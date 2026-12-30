@@ -99,7 +99,7 @@ mount(function (Program $program) {
                 <div class="flex items-center justify-between">
                     <h2 class="text-base font-bold text-gray-900 flex items-center gap-2">
                         <span class="w-2 h-5 bg-blue-600 rounded-full"></span>
-                        Atur Cara & Jadual Sesi
+                        Atur Cara
                     </h2>
                     <span class="text-xs font-semibold text-gray-500">
                         {{ $agendas->count() }} Sesi
@@ -184,47 +184,6 @@ mount(function (Program $program) {
 
             {{-- RIGHT: Featured Speakers & Bahan Rujukan Sidebar --}}
             <div class="lg:col-span-4 space-y-6">
-
-                {{-- Senarai Penceramah --}}
-                <div class="space-y-4">
-                    <h2 class="text-base font-bold text-gray-900 flex items-center gap-2">
-                        <span class="w-2 h-5 bg-indigo-600 rounded-full"></span>
-                        Senarai Penceramah
-                    </h2>
-
-                    <div class="bg-white rounded-2xl border border-gray-200 p-4 shadow-sm space-y-4">
-                        @forelse($speakers as $spk)
-                            <div class="flex items-start gap-3 pb-4 last:pb-0 border-b last:border-b-0 border-gray-100">
-                                @if($spk->photo_path)
-                                    <img src="{{ asset('storage/' . $spk->photo_path) }}"
-                                         alt="{{ $spk->name }}"
-                                         class="w-12 h-12 rounded-full object-cover border border-gray-200 shrink-0">
-                                @else
-                                    <div class="w-12 h-12 rounded-full bg-indigo-100 text-indigo-700 font-bold text-sm flex items-center justify-center shrink-0">
-                                        {{ strtoupper(substr($spk->name, 0, 1)) }}
-                                    </div>
-                                @endif
-
-                                <div class="min-w-0">
-                                    <h4 class="text-xs font-bold text-gray-900 leading-snug">{{ $spk->name }}</h4>
-                                    @if($spk->position)
-                                        <p class="text-[11px] font-medium text-indigo-600 mt-0.5">{{ $spk->position }}</p>
-                                    @endif
-                                    @if($spk->organization)
-                                        <p class="text-[11px] text-gray-500">{{ $spk->organization }}</p>
-                                    @endif
-                                    @if($spk->bio)
-                                        <p class="text-[11px] text-gray-500 mt-1.5 leading-relaxed line-clamp-3">{{ $spk->bio }}</p>
-                                    @endif
-                                </div>
-                            </div>
-                        @empty
-                            <p class="text-xs text-gray-400 text-center py-4">
-                                Tiada penceramah disenaraikan untuk program ini.
-                            </p>
-                        @endforelse
-                    </div>
-                </div>
 
                 {{-- Bahan Rujukan (Google Drive Link) --}}
                 <div class="space-y-4">

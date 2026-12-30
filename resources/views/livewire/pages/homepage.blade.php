@@ -265,17 +265,12 @@ $viewWinners = function ($programId) use ($loadProgramWinners) {
 
               <!-- CTA Buttons with Micro-interactions -->
               <div class="flex flex-col sm:flex-row items-center justify-center gap-4">
-                  <a href="{{ route('archive') }}"
+                  <a href="{{ route('pitch') }}"
                      class="group relative inline-flex items-center justify-center gap-2 w-full sm:w-auto px-8 py-4 bg-blue-600 hover:bg-blue-500 text-white rounded-2xl font-bold transition-all duration-300 hover:scale-[1.03] hover:shadow-[0_0_25px_rgba(37,99,235,0.45)] active:scale-[0.98]">
-                      <span>Lihat Arkib Projek</span>
+                      <span>Hantar Idea Baru</span>
                       <svg class="w-4 h-4 transition-transform duration-200 group-hover:translate-x-1" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                           <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M13.5 4.5L21 12m0 0l-7.5 7.5M21 12H3" />
                       </svg>
-                  </a>
-
-                  <a href="{{ route('pitch') }}"
-                     class="inline-flex items-center justify-center w-full sm:w-auto px-8 py-4 bg-black/30 hover:bg-white/10 text-white border border-white/25 hover:border-white/40 rounded-2xl font-bold backdrop-blur-md transition-all duration-300 hover:scale-[1.03] active:scale-[0.98] shadow-lg shadow-black/30">
-                      Hantar Idea Baru
                   </a>
               </div>
 

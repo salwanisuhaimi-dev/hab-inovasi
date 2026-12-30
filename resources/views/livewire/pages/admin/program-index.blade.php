@@ -2,12 +2,15 @@
 
 use App\Models\Program;
 use App\Models\ProgramAgenda;
+use App\Models\ProgramWhitelist;
 use App\Models\Speaker;
 use App\Models\Submission;
 use App\Models\ActivityLog;
 use function Livewire\Volt\{layout, state, with, usesFileUploads, usesPagination};
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
+use App\Exports\ProgramWhitelistTemplateExport;
+use Maatwebsite\Excel\Facades\Excel;
 
 layout('layouts.app');
 usesFileUploads();
@@ -47,8 +50,11 @@ state([
     'same_as_end_date' => false,
 
     // Visibility Settings
-    'visibility_type' => 'all', // 'all' or 'program_participants'
+    'visibility_type' => 'all', // 'all', 'program_participants', or 'whitelist'
     'target_program_id' => '',  // Bound to the single select dropdown in UI
+    'whitelist_file' => null,
+    'existing_whitelist_count' => 0,
+    'whitelists' => [],
 
     'showAnnouncementModal' => false,
     'selected_program_id'   => null,
@@ -99,8 +105,55 @@ $updatedEndDate = function ($value) {
     }
 };
 
+$downloadWhitelistTemplate = function () {
+    return Excel::download(
+        new ProgramWhitelistTemplateExport(),
+        'template-senarai-peserta.xlsx'
+    );
+};
+
 $loadSpeakers = function () {
     $this->speakers = Speaker::orderBy('name')->get();
+};
+
+$loadWhitelists = function () {
+    if (!$this->editing) {
+        $this->whitelists = [];
+        $this->existing_whitelist_count = 0;
+        return;
+    }
+
+    $items = ProgramWhitelist::withTrashed()
+        ->where('program_id', $this->editing)
+        ->orderByRaw('deleted_at IS NOT NULL') // Active first, soft-deleted at bottom
+        ->orderBy('name')
+        ->orderBy('email')
+        ->get();
+
+    $this->whitelists = $items->map(fn ($w) => [
+        'id'         => $w->id,
+        'name'       => $w->name,
+        'email'      => $w->email,
+        'is_deleted' => $w->trashed(),
+    ])->toArray();
+
+    $this->existing_whitelist_count = $items->whereNull('deleted_at')->count();
+};
+
+$removeWhitelist = function ($id) {
+    $item = ProgramWhitelist::where('program_id', $this->editing)->find($id);
+    if ($item) {
+        $item->delete(); // Soft delete
+    }
+    $this->loadWhitelists();
+};
+
+$restoreWhitelist = function ($id) {
+    $item = ProgramWhitelist::withTrashed()->where('program_id', $this->editing)->find($id);
+    if ($item) {
+        $item->restore(); // Undo
+    }
+    $this->loadWhitelists();
 };
 
 $addAgenda = function () {
@@ -140,6 +193,8 @@ $edit = function (Program $program) {
     $this->competition_id = $program->competition_id;
     $this->created_by = $program->created_by;
     $this->material_url = $program->material_url ?? '';
+    $this->loadWhitelists();
+    $this->whitelist_file = null;
 
     // Check if dates match to auto-check checkboxes in edit mode
     $this->same_as_start_date = $program->start_date && $program->submission_start_date
@@ -151,6 +206,8 @@ $edit = function (Program $program) {
     // Visibility Hydration
     $this->visibility_type = $program->visibility_type ?? 'all';
     $this->target_program_id = is_array($program->target_program_ids) ? ($program->target_program_ids[0] ?? '') : '';
+    $this->existing_whitelist_count = $program->whitelists()->count();
+    $this->whitelist_file = null;
 
     if ((int) $program->category_id === 8) {
         $this->other_submission_format = $program->other_submission_format ?? 'notes';
@@ -222,8 +279,11 @@ $save = function () {
         'image' => 'nullable|image|max:10420',
         'competition_id' => 'nullable',
         'created_by' => 'required',
-        'visibility_type' => 'required|in:all,program_participants',
+        'visibility_type' => 'required|in:all,program_participants,whitelist',
         'target_program_id' => 'required_if:visibility_type,program_participants|nullable|exists:programs,id',
+        'whitelist_file' => ($this->visibility_type === 'whitelist' && !$this->existing_whitelist_count)
+            ? 'required|file|mimes:xlsx,xls,csv,txt|max:2048'
+            : 'nullable|file|mimes:xlsx,xls,csv,txt|max:2048',
         'material_url' => 'nullable|url',
     ]);
 
@@ -234,7 +294,7 @@ $save = function () {
     if ($this->visibility_type === 'program_participants' && $this->target_program_id) {
         $targetProgramIds = [(int) $this->target_program_id];
 
-        // Auto pull all unique user_ids who submitted to the selected target program
+        // Auto pull all unique submission_ids who submitted to the selected target program
         $targetSubmissionIds = Submission::where('program_id', $this->target_program_id)
             ->pluck('id')
             ->unique()
@@ -344,6 +404,40 @@ $save = function () {
         session()->flash('message', 'Program berjaya disimpan!');
     }
 
+    // Sync Email Whitelist (Option B)
+    if ($this->visibility_type === 'whitelist' && $this->whitelist_file) {
+    $sheets = Excel::toArray([], $this->whitelist_file);
+    $sheetRows = $sheets[0] ?? [];
+    $rows = [];
+
+    foreach ($sheetRows as $index => $line) {
+        if ($index === 0) {
+            continue; // Skip header row (Nama, Emel)
+        }
+
+        $name  = trim((string) ($line[0] ?? ''));
+        $email = strtolower(trim((string) ($line[1] ?? '')));
+
+        if (!empty($email) && filter_var($email, FILTER_VALIDATE_EMAIL)) {
+            $rows[$email] = [
+                'program_id' => $program->id,
+                'name'       => $name ?: null,
+                'email'      => $email,
+                'created_at' => now(),
+                'updated_at' => now(),
+            ];
+        }
+    }
+
+    if (!empty($rows)) {
+        $program->whitelists()->delete();
+        ProgramWhitelist::insert(array_values($rows));
+    }
+} elseif ($this->visibility_type !== 'whitelist') {
+    $program->whitelists()->delete();
+}
+
+
     // Sync Program Agendas
     $keptIds = [];
     foreach ($this->agendas as $index => $row) {
@@ -388,11 +482,11 @@ $openCreateModal = function() {
         'editing', 'title', 'start_date', 'end_date', 'start_time', 'end_time',
         'time_limit', 'location', 'description', 'submission_start_date', 'deadline', 'image', 'currentImage',
         'category_id', 'publication_id', 'form_publication_id', 'competition_id',
-        'created_by', 'visibility_type', 'target_program_id',
+        'created_by', 'visibility_type', 'target_program_id', 'whitelist_file', 'existing_whitelist_count',
         'same_as_start_date', 'same_as_end_date', 'material_url',
         'newSpeakerName', 'newSpeakerPosition', 'newSpeakerOrganization', 'newSpeakerBio', 'newSpeakerPhoto',
     ]);
-    $this->agendas = []; // <-- Tambah baris ini
+    $this->agendas = [];
     $this->activeTab = 'details';
     $this->loadSpeakers();
     $this->created_by = auth()->user()->id;
@@ -668,7 +762,7 @@ $saveNewSpeaker = function () {
                                 @if($program->start_time)
                                     {{ \Carbon\Carbon::parse($program->start_time)->format('h:i A') }}
                                     @if($program->end_time)
-                                        - {{ \Carbon\Carbon::parse($program->end_time)->format('h:i A') }}
+- {{ \Carbon\Carbon::parse($program->end_time)->format('h:i A') }}
                                     @endif
                                 @else
                                     -
@@ -742,10 +836,10 @@ $saveNewSpeaker = function () {
                                        {{ $activeTab === 'agenda' ? 'border-blue-600 text-blue-600 bg-blue-50/50' : 'border-transparent text-gray-500 hover:text-gray-700' }}">
                             Penceramah & Agenda
                             @if(count($agendas ?? []) > 0)
-    <span class="px-1.5 py-0.5 text-[10px] rounded-full bg-blue-100 text-blue-700">
-        {{ count($agendas ?? []) }}
-    </span>
-@endif
+                                <span class="px-1.5 py-0.5 text-[10px] rounded-full bg-blue-100 text-blue-700">
+                                    {{ count($agendas ?? []) }}
+                                </span>
+                            @endif
                         </button>
                     </div>
 
@@ -984,12 +1078,12 @@ $saveNewSpeaker = function () {
                                     <label class="block text-xs font-black text-gray-400 uppercase mb-1">Had Akses (Visibility)</label>
                                     <p class="text-xs text-gray-500 mb-3">Tentukan siapa yang dibenarkan untuk melihat dan menghantar permohonan.</p>
 
-                                    <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+                                    <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
                                         {{-- Option 1: Open to All --}}
                                         <label class="flex items-start p-3 border rounded-xl cursor-pointer transition hover:bg-gray-50 {{ $visibility_type === 'all' ? 'border-indigo-600 ring-1 ring-indigo-600 bg-indigo-50/20' : 'border-gray-200' }}">
                                             <input type="radio" wire:model.live="visibility_type" value="all" class="mt-1 text-indigo-600 focus:ring-indigo-500">
                                             <div class="ms-3">
-                                                <span class="block text-sm font-medium text-gray-900">Terbuka Kepada Semua (Generik)</span>
+                                                <span class="block text-sm font-medium text-gray-900">Terbuka Kepada Semua</span>
                                                 <span class="block text-xs text-gray-500">Sesiapa sahaja boleh melihat dan mendaftar program ini.</span>
                                             </div>
                                         </label>
@@ -1000,6 +1094,15 @@ $saveNewSpeaker = function () {
                                             <div class="ms-3">
                                                 <span class="block text-sm font-medium text-gray-900">Peserta Program Fungsian</span>
                                                 <span class="block text-xs text-gray-500">Hanya peserta program terpilih dibenarkan.</span>
+                                            </div>
+                                        </label>
+
+                                        {{-- Option 3: CSV Whitelist --}}
+                                        <label class="flex items-start p-3 border rounded-xl cursor-pointer transition hover:bg-gray-50 {{ $visibility_type === 'whitelist' ? 'border-indigo-600 ring-1 ring-indigo-600 bg-indigo-50/20' : 'border-gray-200' }}">
+                                            <input type="radio" wire:model.live="visibility_type" value="whitelist" class="mt-1 text-indigo-600 focus:ring-indigo-500">
+                                            <div class="ms-3">
+                                                <span class="block text-sm font-medium text-gray-900">Senarai Peserta (CSV)</span>
+                                                <span class="block text-xs text-gray-500">Hanya nama & emel dalam fail CSV dibenarkan.</span>
                                             </div>
                                         </label>
                                     </div>
@@ -1021,6 +1124,79 @@ $saveNewSpeaker = function () {
                                         @error('target_program_id') <span class="text-xs text-red-500 block">{{ $message }}</span> @enderror
                                     </div>
                                 @endif
+
+                                {{-- EXCEL / CSV WHITELIST UPLOAD (Full Width) --}}
+@if($visibility_type === 'whitelist')
+    <div class="md:col-span-2 p-4 bg-gray-50 rounded-2xl border border-gray-200 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+                <label class="block text-xs font-bold text-gray-700 uppercase">Muat Naik Senarai Emel Peserta</label>
+                <p class="text-[11px] text-gray-500">Hanya pengguna dengan emel ini sahaja boleh melihat & mendaftar program ini.</p>
+            </div>
+            <button type="button"
+                    wire:click="downloadWhitelistTemplate"
+                    class="inline-flex items-center gap-1.5 px-3 py-1.5 bg-white border border-indigo-200 text-indigo-700 hover:bg-indigo-50 rounded-lg text-xs font-bold transition shadow-sm">
+                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/>
+                </svg>
+                Muat Turun Templat Excel
+            </button>
+        </div>
+
+        @if(count($whitelists) > 0)
+            <div class="bg-white border border-gray-200 rounded-xl overflow-hidden">
+                <div class="px-3 py-2 bg-gray-100/70 border-b border-gray-200 flex items-center justify-between">
+                    <span class="text-[11px] font-bold text-gray-700">
+                        Senarai Peserta
+                    </span>
+                    <span class="text-[10px] text-gray-400">Tatal untuk lihat semua</span>
+                </div>
+
+                {{-- Max ~5 rows visible, then scroll --}}
+                <div class="max-h-56 overflow-y-auto divide-y divide-gray-100">
+                    @foreach($whitelists as $wl)
+                        <div wire:key="wl-{{ $wl['id'] }}"
+                             class="px-3 py-2 flex items-center justify-between gap-3 text-xs {{ $wl['is_deleted'] ? 'bg-rose-50/40' : 'hover:bg-gray-50' }}">
+                            <div class="min-w-0">
+                                <div class="font-semibold truncate {{ $wl['is_deleted'] ? 'line-through text-gray-400' : 'text-gray-800' }}">
+                                    {{ $wl['name'] ?: '-' }}
+                                </div>
+                                <div class="text-[11px] truncate {{ $wl['is_deleted'] ? 'line-through text-gray-400' : 'text-gray-500' }}">
+                                    {{ $wl['email'] }}
+                                </div>
+                            </div>
+
+                            <div class="shrink-0">
+                                @if($wl['is_deleted'])
+                                    <button type="button"
+                                            wire:click="restoreWhitelist({{ $wl['id'] }})"
+                                            class="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-bold text-emerald-700 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 rounded-lg transition">
+                                        Pulihkan
+                                    </button>
+                                @else
+                                    <button type="button"
+                                            wire:click="removeWhitelist({{ $wl['id'] }})"
+                                            class="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-bold text-rose-600 bg-rose-50 hover:bg-rose-100 border border-rose-200 rounded-lg transition">
+                                        Padam
+                                    </button>
+                                @endif
+                            </div>
+                        </div>
+                    @endforeach
+                </div>
+            </div>
+        @endif
+
+        <input type="file"
+               wire:model="whitelist_file"
+               accept=".xlsx,.xls,.csv"
+               class="w-full text-xs border border-gray-200 rounded-xl p-2.5 bg-white text-gray-600 focus:border-blue-500">
+        <div wire:loading wire:target="whitelist_file" class="text-[10px] text-indigo-600 font-bold italic">
+            Sedang memuat naik fail...
+        </div>
+        @error('whitelist_file') <span class="text-xs text-red-500 block">{{ $message }}</span> @enderror
+    </div>
+@endif
 
                                 {{-- 16. POSTER / GAMBAR PERTANDINGAN (Centered Compact) --}}
                                 <div class="md:col-span-2 border-t pt-4 text-center">
@@ -1078,114 +1254,114 @@ $saveNewSpeaker = function () {
                         @endif
 
                         {{-- TAB 2: PENCERAMAH & AGENDA --}}
-@if($activeTab === 'agenda')
-    <div class="space-y-4">
-        {{-- Top Bar (Title only) --}}
-        <div class="bg-gray-50 border border-gray-200 rounded-2xl p-4">
-            <h4 class="text-xs font-bold text-gray-800">Jadual Sesi & Penceramah</h4>
-            <p class="text-[11px] text-gray-500">Tetapkan sesi harian, masa, penceramah, dan nota agenda.</p>
-        </div>
+                        @if($activeTab === 'agenda')
+                            <div class="space-y-4">
+                                {{-- Top Bar (Title only) --}}
+                                <div class="bg-gray-50 border border-gray-200 rounded-2xl p-4">
+                                    <h4 class="text-xs font-bold text-gray-800">Jadual Sesi & Penceramah</h4>
+                                    <p class="text-[11px] text-gray-500">Tetapkan sesi harian, masa, penceramah, dan nota agenda.</p>
+                                </div>
 
-        {{-- Dynamic Agenda Rows --}}
-        <div class="space-y-4">
-            @forelse($agendas as $index => $agenda)
-                <div wire:key="agenda-row-{{ $index }}"
-                     class="bg-white border border-gray-200 rounded-2xl p-4 shadow-sm space-y-3">
+                                {{-- Dynamic Agenda Rows --}}
+                                <div class="space-y-4">
+                                    @forelse($agendas as $index => $agenda)
+                                        <div wire:key="agenda-row-{{ $index }}"
+                                             class="bg-white border border-gray-200 rounded-2xl p-4 shadow-sm space-y-3">
 
-                    {{-- Row Header --}}
-                    <div class="flex items-center justify-between border-b border-gray-100 pb-2">
-                        <span class="text-[11px] font-extrabold text-blue-700 bg-blue-50 px-2.5 py-1 rounded-lg">
-                            Sesi {{ $index + 1 }}
-                        </span>
-                        <button type="button"
-                                wire:click="removeAgenda({{ $index }})"
-                                class="text-red-500 hover:text-red-700 hover:bg-red-50 px-2 py-1 rounded-lg text-[11px] font-bold transition">
-                            Buang Sesi
-                        </button>
-                    </div>
+                                            {{-- Row Header --}}
+                                            <div class="flex items-center justify-between border-b border-gray-100 pb-2">
+                                                <span class="text-[11px] font-extrabold text-blue-700 bg-blue-50 px-2.5 py-1 rounded-lg">
+                                                    Sesi {{ $index + 1 }}
+                                                </span>
+                                                <button type="button"
+                                                        wire:click="removeAgenda({{ $index }})"
+                                                        class="text-red-500 hover:text-red-700 hover:bg-red-50 px-2 py-1 rounded-lg text-[11px] font-bold transition">
+                                                    Buang Sesi
+                                                </button>
+                                            </div>
 
-                    {{-- Title & Time --}}
-                    <div class="grid grid-cols-1 sm:grid-cols-12 gap-3">
-                        <div class="sm:col-span-6">
-                            <label class="block text-[10px] font-bold text-gray-600 uppercase mb-1">
-                                Tajuk Sesi <span class="text-red-500">*</span>
-                            </label>
-                            <input type="text"
-                                   wire:model="agendas.{{ $index }}.title"
-                                   placeholder="Contoh: Ucapan Perasmian / Sesi Taklimat"
-                                   class="w-full text-xs rounded-xl border-gray-200 p-2.5 focus:border-blue-500 focus:ring-blue-500">
-                        </div>
+                                            {{-- Title & Time --}}
+                                            <div class="grid grid-cols-1 sm:grid-cols-12 gap-3">
+                                                <div class="sm:col-span-6">
+                                                    <label class="block text-[10px] font-bold text-gray-600 uppercase mb-1">
+                                                        Tajuk Perkara<span class="text-red-500">*</span>
+                                                    </label>
+                                                    <input type="text"
+                                                           wire:model="agendas.{{ $index }}.title"
+                                                           placeholder="Contoh: Ucapan Perasmian / Sesi Taklimat"
+                                                           class="w-full text-xs rounded-xl border-gray-200 p-2.5 focus:border-blue-500 focus:ring-blue-500">
+                                                </div>
 
-                        <div class="sm:col-span-3">
-                            <label class="block text-[10px] font-bold text-gray-600 uppercase mb-1">Masa Mula</label>
-                            <input type="time"
-                                   wire:model="agendas.{{ $index }}.start_time"
-                                   class="w-full text-xs rounded-xl border-gray-200 p-2.5 focus:border-blue-500 focus:ring-blue-500">
-                        </div>
+                                                <div class="sm:col-span-3">
+                                                    <label class="block text-[10px] font-bold text-gray-600 uppercase mb-1">Masa Mula</label>
+                                                    <input type="time"
+                                                           wire:model="agendas.{{ $index }}.start_time"
+                                                           class="w-full text-xs rounded-xl border-gray-200 p-2.5 focus:border-blue-500 focus:ring-blue-500">
+                                                </div>
 
-                        <div class="sm:col-span-3">
-                            <label class="block text-[10px] font-bold text-gray-600 uppercase mb-1">Masa Tamat</label>
-                            <input type="time"
-                                   wire:model="agendas.{{ $index }}.end_time"
-                                   class="w-full text-xs rounded-xl border-gray-200 p-2.5 focus:border-blue-500 focus:ring-blue-500">
-                        </div>
-                    </div>
+                                                <div class="sm:col-span-3">
+                                                    <label class="block text-[10px] font-bold text-gray-600 uppercase mb-1">Masa Tamat</label>
+                                                    <input type="time"
+                                                           wire:model="agendas.{{ $index }}.end_time"
+                                                           class="w-full text-xs rounded-xl border-gray-200 p-2.5 focus:border-blue-500 focus:ring-blue-500">
+                                                </div>
+                                            </div>
 
-                    {{-- Speaker Dropdown + Quick Add Modal Button --}}
-                    <div>
-                        <label class="block text-[10px] font-bold text-gray-600 uppercase mb-1">
-                            Penceramah <span class="font-normal text-gray-400 normal-case">(Pilihan)</span>
-                        </label>
-                        <div class="flex items-center gap-2">
-                            <select wire:model="agendas.{{ $index }}.speaker_id"
-                                    class="flex-1 text-xs rounded-xl border-gray-200 p-2.5 focus:border-blue-500 focus:ring-blue-500">
-                                <option value="">-- Tiada / Pilih Penceramah --</option>
-                                @foreach($speakers as $spk)
-                                    <option value="{{ $spk->id }}">
-                                        {{ $spk->name }}@if($spk->organization) ({{ $spk->organization }})@endif
-                                    </option>
-                                @endforeach
-                            </select>
+                                            {{-- Speaker Dropdown + Quick Add Modal Button --}}
+                                            <div>
+                                                <label class="block text-[10px] font-bold text-gray-600 uppercase mb-1">
+                                                    Penceramah <span class="font-normal text-gray-400 normal-case">(Pilihan)</span>
+                                                </label>
+                                                <div class="flex items-center gap-2">
+                                                    <select wire:model="agendas.{{ $index }}.speaker_id"
+                                                            class="flex-1 text-xs rounded-xl border-gray-200 p-2.5 focus:border-blue-500 focus:ring-blue-500">
+                                                        <option value="">-- Tiada / Pilih Penceramah --</option>
+                                                        @foreach($speakers as $spk)
+                                                            <option value="{{ $spk->id }}">
+                                                                {{ $spk->name }}@if($spk->organization) ({{ $spk->organization }})@endif
+                                                            </option>
+                                                        @endforeach
+                                                    </select>
 
-                            <button type="button"
-                                    wire:click="openSpeakerModal({{ $index }})"
-                                    class="px-3 py-2.5 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 rounded-xl text-[11px] font-bold transition shrink-0">
-                                + Baru
-                            </button>
-                        </div>
-                    </div>
+                                                    <button type="button"
+                                                            wire:click="openSpeakerModal({{ $index }})"
+                                                            class="px-3 py-2.5 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 rounded-xl text-[11px] font-bold transition shrink-0">
+                                                        + Baru
+                                                    </button>
+                                                </div>
+                                            </div>
 
-                    {{-- Multi-line Description / Notes --}}
-                    <div>
-                        <label class="block text-[10px] font-bold text-gray-600 uppercase mb-1">
-                            Perincian / Nota Sesi <span class="font-normal text-gray-400 normal-case">(Pilihan)</span>
-                        </label>
-                        <textarea rows="3"
-                                  wire:model="agendas.{{ $index }}.description"
-                                  placeholder="Tulis penerangan sesi atau senarai perkara (tekan Enter untuk baris baru)..."
-                                  class="w-full text-xs rounded-xl border-gray-200 p-2.5 focus:border-blue-500 focus:ring-blue-500"></textarea>
-                    </div>
+                                            {{-- Multi-line Description / Notes --}}
+                                            <div>
+                                                <label class="block text-[10px] font-bold text-gray-600 uppercase mb-1">
+                                                    Perincian / Nota Sesi <span class="font-normal text-gray-400 normal-case">(Pilihan)</span>
+                                                </label>
+                                                <textarea rows="3"
+                                                          wire:model="agendas.{{ $index }}.description"
+                                                          placeholder="Tulis penerangan sesi atau senarai perkara (tekan Enter untuk baris baru)..."
+                                                          class="w-full text-xs rounded-xl border-gray-200 p-2.5 focus:border-blue-500 focus:ring-blue-500"></textarea>
+                                            </div>
 
-                </div>
-            @empty
-                <div class="bg-gray-50 border-2 border-dashed border-gray-200 rounded-2xl p-8 text-center">
-                    <p class="text-xs font-bold text-gray-600">Tiada sesi agenda ditambah lagi.</p>
-                    <p class="text-[11px] text-gray-400 mt-1">Klik butang <strong>Tambah Sesi Agenda</strong> di bawah untuk mula menambah.</p>
-                </div>
-            @endforelse
-        </div>
+                                        </div>
+                                    @empty
+                                        <div class="bg-gray-50 border-2 border-dashed border-gray-200 rounded-2xl p-8 text-center">
+                                            <p class="text-xs font-bold text-gray-600">Tiada sesi agenda ditambah lagi.</p>
+                                            <p class="text-[11px] text-gray-400 mt-1">Klik butang <strong>Tambah Sesi Agenda</strong> di bawah untuk mula menambah.</p>
+                                        </div>
+                                    @endforelse
+                                </div>
 
-        {{-- Add Agenda Button at the bottom (right under the last session) --}}
-        <button type="button"
-                wire:click="addAgenda"
-                class="w-full inline-flex items-center justify-center gap-1.5 px-4 py-3 bg-blue-50 hover:bg-blue-100 text-blue-700 border-2 border-dashed border-blue-200 hover:border-blue-300 text-xs font-bold rounded-2xl transition">
-            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/>
-            </svg>
-            Tambah Sesi Agenda
-        </button>
-    </div>
-@endif
+                                {{-- Add Agenda Button at the bottom (right under the last session) --}}
+                                <button type="button"
+                                        wire:click="addAgenda"
+                                        class="w-full inline-flex items-center justify-center gap-1.5 px-4 py-3 bg-blue-50 hover:bg-blue-100 text-blue-700 border-2 border-dashed border-blue-200 hover:border-blue-300 text-xs font-bold rounded-2xl transition">
+                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/>
+                                    </svg>
+                                    Tambah Agenda
+                                </button>
+                            </div>
+                        @endif
 
                         {{-- Form Submit Buttons --}}
                         <div class="pt-6 mt-4 border-t flex gap-3">
